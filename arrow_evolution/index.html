@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Incremental Archery 3D - Mobile 9:16</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            box-sizing: border-box;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background-color: #0f172a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+        }
+        /* Responsive 9:16 Mobile Portrait Frame on Desktop, Fullscreen on Mobile */
+        #game-frame {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-color: #48a9fe;
+            overflow: hidden;
+            touch-action: none;
+        }
+        @media (min-width: 540px) {
+            #game-frame {
+                width: auto;
+                height: 96vh;
+                aspect-ratio: 9 / 16;
+                max-width: 100vw;
+                border-radius: 36px;
+                border: 8px solid #1e293b;
+                box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(255, 255, 255, 0.12);
+            }
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .text-outline {
+            text-shadow:
+                -2px -2px 0 #1e293b,
+                 2px -2px 0 #1e293b,
+                -2px  2px 0 #1e293b,
+                 2px  2px 0 #1e293b,
+                 0px  4px 0 #0f172a;
+        }
+        .text-outline-sm {
+            text-shadow:
+                -1.5px -1.5px 0 #1e293b,
+                 1.5px -1.5px 0 #1e293b,
+                -1.5px  1.5px 0 #1e293b,
+                 1.5px  1.5px 0 #1e293b,
+                 0px    2.5px 0 #0f172a;
+        }
+        .upgrade-card {
+            transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.45);
+        }
+        .upgrade-card:active:not(.disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.45);
+        }
+        .buy-btn {
+            box-shadow: 0 4px 0 #15803d;
+            transition: all 0.1s ease;
+        }
+        .buy-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #15803d;
+        }
+        .buy-btn:disabled {
+            background: #94a3b8;
+            box-shadow: 0 4px 0 #475569;
+            cursor: not-allowed;
+            opacity: 0.85;
+        }
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.7); opacity: 0; }
+            20% { transform: translate(-50%, -15px) scale(1.1); opacity: 1; }
+            80% { transform: translate(-50%, -45px) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -65px) scale(0.9); opacity: 0; }
+        }
+        .floating-popup {
+            animation: floatUp 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            pointer-events: none;
+        }
+        @keyframes pulseReticle {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.08); }
+        }
+        .reticle-pulse {
+            animation: pulseReticle 1.6s infinite ease-in-out;
+        }
+        /* Floating Virtual Joystick Styling */
+        #virtual-joystick {
+            position: absolute;
+            width: 116px;
+            height: 116px;
+            margin-left: -58px;
+            margin-top: -58px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgba(15,23,42,0.42) 100%);
+            border: 3px solid rgba(255, 255, 255, 0.55);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 0 14px rgba(103, 232, 249, 0.25);
+            pointer-events: none;
+            z-index: 25;
+            backdrop-filter: blur(2px);
+        }
+        #joystick-knob {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 48px;
+            height: 48px;
+            margin-left: -24px;
+            margin-top: -24px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 35% 35%, #ffffff, #67e8f9 65%, #0284c7 100%);
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        }
+        /* Shot Power Timing Bar Styling (Horizontal) */
+        .timing-track {
+            position: relative;
+            width: 100%;
+            height: 12px;
+            border-radius: 9999px;
+            background: linear-gradient(
+                90deg,
+                #dc2626 0%,
+                #f97316 18%,
+                #facc15 36%,
+                #facc15 64%,
+                #f97316 82%,
+                #dc2626 100%
+            );
+            border: 2px solid #1e293b;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45), inset 0 1px 3px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+        .timing-green-zone {
+            position: absolute;
+            left: 36%;
+            width: 28%;
+            top: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(
+                -45deg,
+                #22c55e,
+                #22c55e 4px,
+                #ffffff 4px,
+                #ffffff 8px
+            );
+            border-left: 1.5px solid #ffffff;
+            border-right: 1.5px solid #ffffff;
+        }
+        #timing-needle {
+            position: absolute;
+            top: -3px;
+            bottom: -3px;
+            left: 50%;
+            width: 5px;
+            transform: translateX(-50%);
+            border-radius: 3px;
+            background: #ffffff;
+            border: 1.5px solid #0f172a;
+            box-shadow: 0 0 6px rgba(255, 255, 255, 0.9), 0 1px 4px rgba(0, 0, 0, 0.6);
+            pointer-events: none;
+            z-index: 5;
+        }
+        /* Vertical Charge Bar Styling */
+        .timing-track-vert {
+            position: relative;
+            width: 12px;
+            height: 76px;
+            border-radius: 9999px;
+            background: linear-gradient(
+                180deg,
+                #dc2626 0%,
+                #f97316 18%,
+                #facc15 36%,
+                #facc15 64%,
+                #f97316 82%,
+                #dc2626 100%
+            );
+            border: 2px solid #1e293b;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45), inset 0 1px 3px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+        .timing-green-zone-vert {
+            position: absolute;
+            top: 36%;
+            height: 28%;
+            left: 0;
+            right: 0;
+            background: repeating-linear-gradient(
+                -45deg,
+                #22c55e,
+                #22c55e 4px,
+                #ffffff 4px,
+                #ffffff 8px
+            );
+            border-top: 1.5px solid #ffffff;
+            border-bottom: 1.5px solid #ffffff;
+        }
+        #timing-needle-vert {
+            position: absolute;
+            left: -3px;
+            right: -3px;
+            bottom: 50%;
+            height: 5px;
+            transform: translateY(50%);
+            border-radius: 3px;
+            background: #ffffff;
+            border: 1.5px solid #0f172a;
+            box-shadow: 0 0 6px rgba(255, 255, 255, 0.9), 0 1px 4px rgba(0, 0, 0, 0.6);
+            pointer-events: none;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 9:16 Mobile Portrait Viewport Container -->
+    <div id="game-frame">
+
+        <!-- 3D Canvas -->
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Centered Bullseye Reticle Overlay (Shown while aiming, hidden during flight) -->
+        <div id="reticle" class="absolute pointer-events-none z-10" style="left: 50%; top: 50%; transform: translate(-50%, -50%);">
+            <svg width="48" height="48" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Outer Ring: Black outline with crisp white inner ring -->
+                <circle cx="50" cy="50" r="32" stroke="#000000" stroke-width="11"/>
+                <circle id="reticle-outer-ring" cx="50" cy="50" r="32" stroke="#ffffff" stroke-width="5"/>
+                <!-- Center Dot: White dot with black outline -->
+                <circle class="reticle-tick" cx="50" cy="50" r="7.5" fill="#ffffff" stroke="#000000" stroke-width="3.5"/>
+            </svg>
+        </div>
+
+        <!-- Timing Style 1: Shrinking Focus Ring -->
+        <div id="timing-ring-container" class="hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20">
+            <svg width="124" height="124" viewBox="0 0 124 124" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="62" cy="62" r="34" stroke="#22c55e" stroke-width="8" stroke-opacity="0.45"/>
+                <circle cx="62" cy="62" r="34" stroke="#ffffff" stroke-width="8" stroke-dasharray="5 5" stroke-opacity="0.45"/>
+                <circle cx="62" cy="62" r="54" stroke="#ef4444" stroke-width="2" stroke-opacity="0.45" stroke-dasharray="4 6"/>
+                <circle id="timing-ring-circle" cx="62" cy="62" r="34" stroke="#ffffff" stroke-width="4" filter="drop-shadow(0 0 4px rgba(0,0,0,0.65))"/>
+            </svg>
+        </div>
+
+        <!-- Timing Style 2: Curved Tension Arc -->
+        <div id="timing-arc-container" class="hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20">
+            <svg width="136" height="136" viewBox="0 0 136 136" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="arcGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#dc2626"/>
+                        <stop offset="22%" stop-color="#f97316"/>
+                        <stop offset="36%" stop-color="#facc15"/>
+                        <stop offset="64%" stop-color="#facc15"/>
+                        <stop offset="78%" stop-color="#f97316"/>
+                        <stop offset="100%" stop-color="#dc2626"/>
+                    </linearGradient>
+                    <pattern id="arcGreenStripe" width="6" height="6" patternTransform="rotate(-45)" patternUnits="userSpaceOnUse">
+                        <rect width="3" height="6" fill="#22c55e"/>
+                        <rect x="3" width="3" height="6" fill="#ffffff"/>
+                    </pattern>
+                </defs>
+                <path d="M 96.7 27.0 A 50 50 0 0 1 96.7 109.0" stroke="#1e293b" stroke-width="13" stroke-linecap="round"/>
+                <path d="M 96.7 27.0 A 50 50 0 0 1 96.7 109.0" stroke="url(#arcGrad)" stroke-width="9" stroke-linecap="round"/>
+                <path d="M 116.2 54.7 A 50 50 0 0 1 116.2 81.3" stroke="url(#arcGreenStripe)" stroke-width="9"/>
+                <g id="timing-arc-needle" transform="rotate(0 68 68)">
+                    <rect x="110" y="65" width="16" height="6" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+                </g>
+            </svg>
+        </div>
+
+        <!-- Timing Style 3: Vertical Charge Bar -->
+        <div id="timing-vert-container" class="hidden absolute top-1/2 -translate-y-1/2 pointer-events-none z-20" style="left: calc(50% + 46px);">
+            <div class="relative">
+                <div class="timing-track-vert">
+                    <div class="timing-green-zone-vert"></div>
+                </div>
+                <div id="timing-needle-vert"></div>
+            </div>
+        </div>
+
+        <!-- Timing Style 5: Compact Horizontal Bar (Below reticle, no text) -->
+        <div id="timing-bar-container" class="hidden absolute left-1/2 -translate-x-1/2 pointer-events-none z-20" style="top: calc(50% + 44px); width: 76px;">
+            <div class="relative">
+                <div class="timing-track">
+                    <div class="timing-green-zone"></div>
+                </div>
+                <div id="timing-needle"></div>
+            </div>
+        </div>
+
+        <!-- Timing Style 6: Tapered Vertical Power Ramp (Bottom=Weak Red, Top=Max Green) -->
+        <div id="timing-ramp-container" class="hidden absolute top-1/2 -translate-y-1/2 pointer-events-none z-20" style="left: calc(50% + 42px);">
+            <svg width="36" height="108" viewBox="0 0 36 108" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 3px 6px rgba(0,0,0,0.45));">
+                <defs>
+                    <clipPath id="rampInnerClip">
+                        <polygon points="8,100 15,100 28,8 8,8"/>
+                    </clipPath>
+                </defs>
+                <polygon points="6,102 17,102 30,6 6,6" fill="#1e293b" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+                <g id="timing-ramp-segments" clip-path="url(#rampInnerClip)"></g>
+                <polygon points="7.5,100.5 15.8,100.5 28.5,7.5 7.5,7.5" fill="none" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+        </div>
+
+        <!-- Floating Virtual Joystick (Appears on touch during flight) -->
+        <div id="virtual-joystick" class="hidden">
+            <div id="joystick-knob"></div>
+        </div>
+
+        <!-- Joystick Flight Tutorial (Finger tracing an infinity sign after release) -->
+        <div id="joystick-tutorial" class="hidden absolute bottom-[18%] left-1/2 -translate-x-1/2 pointer-events-none z-25 flex flex-col items-center">
+            <div class="relative" style="width: 160px; height: 84px;">
+                <svg width="160" height="84" viewBox="0 0 160 84" fill="none" xmlns="http://www.w3.org/2000/svg" class="overflow-visible">
+                    <path id="tutorial-infinity-shadow" d="" stroke="#0f172a" stroke-opacity="0.55" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path id="tutorial-infinity-track" d="" stroke="#ffffff" stroke-opacity="0.92" stroke-width="5" stroke-dasharray="7 7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <div id="tutorial-finger" class="absolute top-0 left-0 pointer-events-none" style="transform: translate(80px, 42px);">
+                    <!-- Glowing touch point right on the curve -->
+                    <div class="w-4 h-4 -ml-2 -mt-2 rounded-full bg-cyan-300/75 border-2 border-white shadow-[0_0_10px_rgba(103,232,249,0.95)]"></div>
+                    <!-- Pointing finger icon aligned so fingertip sits on the dot -->
+                    <svg width="42" height="42" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" style="position: absolute; left: -14px; top: -4px; filter: drop-shadow(0 4px 5px rgba(0,0,0,0.45));">
+                        <path d="M18 8C18 5.79 19.79 4 22 4C24.21 4 26 5.79 26 8V20H28C29.66 20 31 21.34 31 23V24H33C34.66 24 36 25.34 36 27V28H37.5C39.16 28 40.5 29.34 40.5 31V35C40.5 40.52 36.02 45 30.5 45H22.5C18.36 45 14.8 42.36 13.45 38.45L9.6 27.6C8.86 25.52 9.95 23.24 12.03 22.5C13.78 21.88 15.72 22.58 16.65 24.16L18 26.5V8Z" fill="#ffffff" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </div>
+            <div id="tutorial-label" class="mt-3 bg-slate-900/75 border border-white/30 text-white text-xs font-extrabold tracking-wider px-3.5 py-1 rounded-full shadow-lg text-outline-sm">
+                DRAG TO STEER
+            </div>
+        </div>
+
+        <!-- Top HUD -->
+        <div id="top-hud" class="absolute top-0 left-0 right-0 p-3 flex items-start justify-between pointer-events-none z-20 transition-all duration-300">
+            <!-- Left: Sound Toggle, Targets Left Pill & Physics Tuning Button -->
+            <div class="flex flex-col gap-1.5 pointer-events-auto">
+                <button id="mute-btn" class="w-10 h-10 rounded-2xl bg-slate-900/65 hover:bg-slate-900/85 border-2 border-white/30 text-white flex items-center justify-center shadow-lg transition active:scale-95" title="Toggle Sound">
+                    <svg id="sound-on-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                    </svg>
+                    <svg id="sound-off-icon" class="w-5 h-5 hidden text-red-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+                    </svg>
+                </button>
+                <div class="bg-slate-900/65 backdrop-blur-sm border-2 border-white/25 rounded-2xl px-2.5 py-1 text-white flex items-center gap-1.5 shadow-md">
+                    <span class="text-red-400 text-sm">🎯</span>
+                    <span id="targets-remaining" class="text-xs font-bold tracking-wide">0 / 0</span>
+                </div>
+                <button id="debug-toggle-btn" class="w-10 h-10 rounded-2xl bg-slate-900/65 hover:bg-slate-900/85 border-2 border-white/30 text-white flex items-center justify-center shadow-lg transition active:scale-95 mt-0.5" title="Tuning Settings">
+                    ⚙️
+                </button>
+            </div>
+
+            <!-- Center: LEVEL Badge & Distance -->
+            <div class="flex flex-col items-center">
+                <h1 id="level-display" class="text-3xl font-bold text-white tracking-wider text-outline">LEVEL 1</h1>
+                <div id="flight-hud" class="hidden mt-1 bg-slate-900/75 border-2 border-cyan-300/60 rounded-full px-3.5 py-0.5 text-cyan-200 font-bold text-xs shadow-lg">
+                    DIST: <span id="distance-display" class="text-white">0m</span>
+                </div>
+            </div>
+
+            <!-- Right: Coin Counter -->
+            <div class="bg-slate-900/70 backdrop-blur-sm border-2 border-amber-300/60 rounded-full pl-3 pr-1.5 py-1 flex items-center gap-2 shadow-lg">
+                <span id="coin-display" class="text-lg font-bold text-white text-outline-sm">250</span>
+                <div class="w-7 h-7 rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 border-2 border-amber-700 flex items-center justify-center shadow-inner">
+                    <span class="text-amber-900 font-extrabold text-sm">$</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subtle Helper Prompt -->
+        <div id="instruction-banner" class="absolute top-16 left-1/2 -translate-x-1/2 pointer-events-none z-20 transition-all duration-300 w-[90%] text-center">
+            <div id="instruction-text" class="inline-block bg-slate-900/65 backdrop-blur-sm text-white/95 text-xs font-semibold px-3.5 py-1 rounded-full border border-white/20 shadow">
+                Drag to aim • Release to shoot
+            </div>
+        </div>
+
+        <!-- Debug Tuning Panel -->
+        <div id="debug-panel" class="hidden absolute top-36 left-3 w-56 max-h-[68vh] overflow-y-auto bg-slate-900/95 backdrop-blur-md border-2 border-white/20 rounded-xl p-3 z-50 text-white text-xs shadow-2xl pointer-events-auto">
+            <div class="mb-3 font-black text-sm text-center text-cyan-300 tracking-wider">PHYSICS TUNING</div>
+
+            <div class="mb-3">
+                <div class="flex justify-between mb-1"><span class="font-bold">Base Gravity</span><span id="val-grav" class="text-yellow-300">2</span></div>
+                <input type="range" id="tune-grav" min="1" max="30" step="0.1" value="2" class="w-full accent-cyan-400">
+            </div>
+
+            <div class="mb-3">
+                <div class="flex justify-between mb-1"><span class="font-bold">Launch Speed</span><span id="val-speed" class="text-yellow-300">8</span></div>
+                <input type="range" id="tune-speed" min="5" max="100" step="1" value="8" class="w-full accent-cyan-400">
+            </div>
+
+            <div class="mb-3">
+                <div class="flex justify-between mb-1"><span class="font-bold">Turn Speed</span><span id="val-turn" class="text-yellow-300">1.25</span></div>
+                <input type="range" id="tune-turn" min="0.1" max="5.0" step="0.05" value="1.25" class="w-full accent-cyan-400">
+            </div>
+
+            <div class="mb-1">
+                <div class="flex justify-between mb-1"><span class="font-bold">Air Drag</span><span id="val-drag" class="text-yellow-300">0.045</span></div>
+                <input type="range" id="tune-drag" min="0" max="0.2" step="0.001" value="0.045" class="w-full accent-cyan-400">
+            </div>
+
+            <div class="mt-3 mb-2 flex justify-between items-center bg-slate-800/80 p-2 rounded-lg border border-red-500/50">
+                <span class="font-bold text-red-300">Turn Drops Alt.</span>
+                <input type="checkbox" id="tune-turndrop" class="w-5 h-5 accent-red-500 cursor-pointer">
+            </div>
+
+            <div class="mb-2 flex justify-between items-center bg-slate-800/80 p-2 rounded-lg border border-cyan-400/50">
+                <span class="font-bold text-cyan-300">Wind Control</span>
+                <input type="checkbox" id="tune-windcontrol" checked class="w-5 h-5 accent-cyan-400 cursor-pointer">
+            </div>
+
+            <div class="mb-2 flex justify-between items-center bg-slate-800/80 p-2 rounded-lg border border-green-400/50">
+                <span class="font-bold text-green-300">Timing Bar</span>
+                <input type="checkbox" id="tune-timing" checked class="w-5 h-5 accent-green-400 cursor-pointer">
+            </div>
+
+            <div class="mb-2 bg-slate-800/80 p-2 rounded-lg border border-green-400/40">
+                <label for="tune-timing-style" class="block font-bold text-green-200 mb-1">Timing Style</label>
+                <select id="tune-timing-style" class="w-full bg-slate-900 text-white text-xs font-bold rounded-md px-2 py-1.5 border border-white/25 focus:outline-none focus:border-green-400 cursor-pointer">
+                    <option value="ring">1. Focus Ring</option>
+                    <option value="arc">2. Curved Tension Arc</option>
+                    <option value="vertical">3. Vertical Charge Bar</option>
+                    <option value="diegetic">4. Bow & Reticle Pulse</option>
+                    <option value="horizontal">5. Horizontal Bar</option>
+                    <option value="ramp" selected>6. Vertical Power Ramp</option>
+                </select>
+            </div>
+
+            <div class="mb-2">
+                <div class="flex justify-between mb-1"><span class="font-bold">Timing Speed</span><span id="val-timingspeed" class="text-yellow-300">2.4</span></div>
+                <input type="range" id="tune-timingspeed" min="0.8" max="6.0" step="0.1" value="2.4" class="w-full accent-green-400">
+            </div>
+
+            <hr class="border-white/20 my-3">
+            <button id="mid-game-btn" class="w-full py-1.5 mb-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg border-2 border-amber-700 active:scale-95 transition shadow-md">
+                MID-GAME TEST
+            </button>
+            <button id="reset-game-btn" class="w-full py-1.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg border-2 border-red-800 active:scale-95 transition shadow-md">
+                HARD RESET
+            </button>
+        </div>
+
+        <!-- Floating Popups Container -->
+        <div id="popup-container" class="absolute inset-0 pointer-events-none z-30 overflow-hidden"></div>
+
+        <!-- Run Summary Toast -->
+        <div id="run-summary" class="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-30 hidden w-[82%]">
+            <div class="bg-slate-900/90 border-4 border-amber-400 rounded-3xl px-5 py-4 text-center shadow-2xl transform scale-100 transition-all">
+                <div id="summary-title" class="text-amber-300 text-base font-bold uppercase tracking-wider">SHOT COMPLETE!</div>
+                <div id="summary-distance" class="text-white text-2xl font-extrabold my-1 text-outline-sm">Distance: 120m</div>
+                <div class="flex items-center justify-center gap-2 text-emerald-400 text-xl font-extrabold">
+                    <span>+<span id="summary-coins">45</span></span>
+                    <span class="inline-block w-6 h-6 rounded-full bg-amber-400 text-amber-900 text-sm leading-6 font-black">$</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Level Up Celebration Banner -->
+        <div id="level-up-banner" class="absolute inset-0 flex items-center justify-center pointer-events-none z-40 hidden px-4">
+            <div class="bg-gradient-to-b from-amber-400 to-orange-500 border-4 border-white rounded-3xl px-6 py-5 text-center shadow-2xl animate-bounce">
+                <div class="text-white text-3xl font-black text-outline">AREA CLEARED!</div>
+                <div id="level-up-sub" class="text-amber-950 font-extrabold text-base mt-1">Advancing to Level 2...</div>
+            </div>
+        </div>
+
+        <!-- Bottom Upgrade Deck -->
+        <div id="upgrade-deck" class="absolute bottom-0 left-0 right-0 p-2.5 z-20 transition-transform duration-300">
+            <div class="w-full bg-amber-800/95 border-4 border-amber-950 rounded-3xl p-2 shadow-2xl grid grid-cols-3 gap-2">
+
+                <!-- Card 1: ARROW -->
+                <div id="card-arrow" class="upgrade-card bg-sky-100 border-2 border-sky-600 rounded-2xl overflow-hidden flex flex-col justify-between">
+                    <div class="bg-gradient-to-b from-sky-400 to-sky-500 py-1 px-1 text-center border-b-2 border-sky-600">
+                        <span class="text-white font-extrabold text-xs tracking-wide text-outline-sm">ARROW</span>
+                    </div>
+                    <div class="relative py-2 flex flex-col items-center justify-center bg-gradient-to-b from-white to-sky-50">
+                        <svg class="w-11 h-11 drop-shadow" viewBox="0 0 64 64" fill="none">
+                            <path d="M14 50L48 16" stroke="#78350f" stroke-width="5" stroke-linecap="round"/>
+                            <path d="M40 12L54 10L52 24L40 12Z" fill="#94a3b8" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+                            <path d="M12 44L8 54L18 50" fill="#cbd5e1" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/>
+                            <path d="M16 48L14 56L22 52" fill="#94a3b8" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/>
+                        </svg>
+                        <span id="tier-arrow-badge" class="text-[10px] font-bold text-sky-700 bg-sky-200/80 px-2 py-0.5 rounded-full mt-0.5">Stick</span>
+                        <span id="lvl-arrow" class="absolute bottom-1 right-1.5 text-xs font-extrabold text-white text-outline-sm">Lv. 1</span>
+                    </div>
+                    <div class="p-1.5 bg-sky-100">
+                        <button id="btn-arrow" class="buy-btn w-full py-1.5 rounded-xl bg-gradient-to-b from-lime-400 to-green-600 border-2 border-green-800 text-white font-extrabold text-sm flex items-center justify-center gap-1">
+                            <span id="cost-arrow" class="text-outline-sm">50</span>
+                            <span class="w-4 h-4 rounded-full bg-amber-400 border border-amber-700 text-amber-900 text-[10px] flex items-center justify-center font-black">$</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Card 2: ARM STRENGTH -->
+                <div id="card-strength" class="upgrade-card bg-fuchsia-100 border-2 border-fuchsia-600 rounded-2xl overflow-hidden flex flex-col justify-between">
+                    <div class="bg-gradient-to-b from-fuchsia-400 to-purple-600 py-1 px-0.5 text-center border-b-2 border-purple-700">
+                        <span class="text-white font-extrabold text-[10px] tracking-tight text-outline-sm">ARM STRENGTH</span>
+                    </div>
+                    <div class="relative py-2 flex flex-col items-center justify-center bg-gradient-to-b from-white to-fuchsia-50">
+                        <svg class="w-11 h-11 drop-shadow" viewBox="0 0 64 64" fill="none">
+                            <path d="M22 44C16 44 13 38 15 30C17 22 23 14 29 14C33 14 35 18 33 22C31 25 27 25 26 28C28 27 33 26 38 29C44 32 49 38 47 45C45 51 35 51 26 48L22 44Z" fill="#fdba74" stroke="#431407" stroke-width="2.5" stroke-linejoin="round"/>
+                            <path d="M28 36C31 33 36 33 39 36" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round"/>
+                        </svg>
+                        <span id="tier-strength-badge" class="text-[10px] font-bold text-purple-700 bg-purple-200/80 px-2 py-0.5 rounded-full mt-0.5">Twig Bow</span>
+                        <span id="lvl-strength" class="absolute bottom-1 right-1.5 text-xs font-extrabold text-white text-outline-sm">Lv. 1</span>
+                    </div>
+                    <div class="p-1.5 bg-fuchsia-100">
+                        <button id="btn-strength" class="buy-btn w-full py-1.5 rounded-xl bg-gradient-to-b from-lime-400 to-green-600 border-2 border-green-800 text-white font-extrabold text-sm flex items-center justify-center gap-1">
+                            <span id="cost-strength" class="text-outline-sm">100</span>
+                            <span class="w-4 h-4 rounded-full bg-amber-400 border border-amber-700 text-amber-900 text-[10px] flex items-center justify-center font-black">$</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Card 3: INCOME -->
+                <div id="card-income" class="upgrade-card bg-emerald-100 border-2 border-emerald-600 rounded-2xl overflow-hidden flex flex-col justify-between">
+                    <div class="bg-gradient-to-b from-emerald-400 to-green-600 py-1 px-1 text-center border-b-2 border-green-700">
+                        <span class="text-white font-extrabold text-xs tracking-wide text-outline-sm">INCOME</span>
+                    </div>
+                    <div class="relative py-2 flex flex-col items-center justify-center bg-gradient-to-b from-white to-emerald-50">
+                        <svg class="w-11 h-11 drop-shadow" viewBox="0 0 64 64" fill="none">
+                            <ellipse cx="24" cy="46" rx="11" ry="5" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
+                            <ellipse cx="24" cy="40" rx="11" ry="5" fill="#fbbf24" stroke="#78350f" stroke-width="2"/>
+                            <ellipse cx="24" cy="34" rx="11" ry="5" fill="#fde047" stroke="#78350f" stroke-width="2"/>
+                            <ellipse cx="42" cy="48" rx="10" ry="4.5" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
+                            <ellipse cx="42" cy="42" rx="10" ry="4.5" fill="#fde047" stroke="#78350f" stroke-width="2"/>
+                            <circle cx="35" cy="22" r="8" fill="#fde047" stroke="#78350f" stroke-width="2"/>
+                            <text x="35" y="25" text-anchor="middle" fill="#78350f" font-size="10" font-weight="bold">$</text>
+                        </svg>
+                        <span id="tier-income-badge" class="text-[10px] font-bold text-emerald-700 bg-emerald-200/80 px-2 py-0.5 rounded-full mt-0.5">1.0x Cash</span>
+                        <span id="lvl-income" class="absolute bottom-1 right-1.5 text-xs font-extrabold text-white text-outline-sm">Lv. 1</span>
+                    </div>
+                    <div class="p-1.5 bg-emerald-100">
+                        <button id="btn-income" class="buy-btn w-full py-1.5 rounded-xl bg-gradient-to-b from-lime-400 to-green-600 border-2 border-green-800 text-white font-extrabold text-sm flex items-center justify-center gap-1">
+                            <span id="cost-income" class="text-outline-sm">150</span>
+                            <span class="w-4 h-4 rounded-full bg-amber-400 border border-amber-700 text-amber-900 text-[10px] flex items-center justify-center font-black">$</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * PROCEDURAL WEB AUDIO SOUND ENGINE (NO EXTERNAL URLS)
+         * ============================================================================
+         */
+        class SoundController {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+            playTone(freq, endFreq, duration, type = 'sine', vol = 0.15) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (endFreq !== freq) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+                }
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            }
+            playDraw() {
+                this.playTone(170, 260, 0.16, 'triangle', 0.08);
+            }
+            playShoot(isPerfect = false) {
+                this.playTone(isPerfect ? 680 : 540, 140, 0.24, 'sawtooth', isPerfect ? 0.17 : 0.14);
+                if (isPerfect) {
+                    setTimeout(() => this.playTone(880, 1320, 0.16, 'triangle', 0.14), 35);
+                }
+            }
+            playHitTarget(isBig = false) {
+                this.playTone(isBig ? 520 : 660, isBig ? 980 : 1200, 0.2, 'sine', 0.18);
+                setTimeout(() => this.playTone(1320, 1760, 0.18, 'triangle', 0.12), 70);
+            }
+            playUpgrade(isEvolution = false) {
+                this.playTone(440, 660, 0.14, 'triangle', 0.15);
+                setTimeout(() => this.playTone(660, 880, 0.16, 'triangle', 0.15), 80);
+                if (isEvolution) {
+                    setTimeout(() => this.playTone(880, 1320, 0.3, 'sine', 0.2), 160);
+                }
+            }
+            playGroundHit() {
+                this.playTone(150, 55, 0.22, 'sine', 0.16);
+            }
+            playLevelClear() {
+                [523, 659, 784, 1046].forEach((f, idx) => {
+                    setTimeout(() => this.playTone(f, f * 1.05, 0.25, 'triangle', 0.16), idx * 100);
+                });
+            }
+        }
+        const sfx = new SoundController();
+
+        /**
+         * ============================================================================
+         * GAME STATE, TUNING & UPGRADE FORMULAS
+         * ============================================================================
+         */
+        const state = {
+            level: 1,
+            coins: 250,
+            arrowLevel: 1,
+            strengthLevel: 1,
+            incomeLevel: 1,
+            phase: 'AIM', // 'AIM' | 'FLIGHT' | 'LANDED'
+            activePointerId: null,
+            isDragging: false,
+            dragStart: { x: 0, y: 0 },
+            aimYaw: 0,
+            aimPitch: 0.08,
+            timingPhase: 0,
+            timingPos: 0.5,
+            joyActive: false,
+            joyOrigin: { x: 0, y: 0 },
+            joyVec: { x: 0, y: 0 },
+            arrowPos: new THREE.Vector3(0, 2.2, 0),
+            arrowVel: new THREE.Vector3(0, 0, -10),
+            arrowYaw: 0,
+            arrowPitch: 0.08,
+            startZ: 0,
+            runTargetCoins: 0,
+            targets: [],
+            particles: [],
+            windLines: [],
+            trailPoints: [],
+            joystickTutorialDone: false,
+            tutorialPhase: 0
+        };
+
+        const TUNING = {
+            baseGravity: 2,
+            baseSpeed: 8,
+            baseSteer: 1.25,
+            airDrag: 0.045,
+            turnDropsAlt: false,
+            windControl: true,
+            timingEnabled: true,
+            timingStyle: 'ramp', // 'ring' | 'arc' | 'vertical' | 'diegetic' | 'horizontal' | 'ramp'
+            timingSpeed: 2.4
+        };
+
+        function evaluateTimingPower(pos) {
+            // Vertical Power Ramp: no Perfect zone—higher on the bar simply means stronger launch power
+            if (TUNING.timingStyle === 'ramp') {
+                const mult = 0.55 + pos * 0.70; // 0.55x at bottom up to 1.25x at very top
+                return { mult, isPerfect: false };
+            }
+
+            const dist = Math.abs(pos - 0.5); // 0.0 at center, 0.5 at far edges
+            // Striped green zone spans 36% to 64% (dist <= 0.14)
+            if (dist <= 0.14) {
+                const innerRatio = 1 - (dist / 0.14);
+                return { mult: 1.0 + innerRatio * 0.25, isPerfect: true };
+            }
+            const outerRatio = Math.min(1, (dist - 0.14) / 0.36);
+            return { mult: 0.96 - outerRatio * 0.41, isPerfect: false };
+        }
+
+        function getUpgradeCost(type) {
+            if (type === 'arrow') return Math.floor(50 * Math.pow(1.36, state.arrowLevel - 1));
+            if (type === 'strength') return Math.floor(100 * Math.pow(1.38, state.strengthLevel - 1));
+            if (type === 'income') return Math.floor(150 * Math.pow(1.42, state.incomeLevel - 1));
+            return 100;
+        }
+
+        function getLaunchSpeed() {
+            return TUNING.baseSpeed + (state.strengthLevel - 1) * 2.4;
+        }
+
+        function getSteerRate() {
+            return TUNING.baseSteer + (state.arrowLevel - 1) * 0.24;
+        }
+
+        function getEffectiveGravity() {
+            return TUNING.baseGravity * Math.pow(0.988, state.arrowLevel - 1);
+        }
+
+        function getIncomeMultiplier() {
+            return 1 + (state.incomeLevel - 1) * 0.35;
+        }
+
+        function getArrowTier(lvl) {
+            if (lvl < 5) return { tier: 0, name: 'Stick' };
+            if (lvl < 10) return { tier: 1, name: 'Feathered' };
+            if (lvl < 15) return { tier: 2, name: 'Stone Tip' };
+            if (lvl < 20) return { tier: 3, name: 'Iron Broad' };
+            return { tier: 4, name: 'Enchanted' };
+        }
+
+        function getStrengthTier(lvl) {
+            if (lvl < 5) return { tier: 0, name: 'Twig Bow' };
+            if (lvl < 10) return { tier: 1, name: 'Shortbow' };
+            if (lvl < 15) return { tier: 2, name: 'Recurve' };
+            if (lvl < 20) return { tier: 3, name: 'Golden Bow' };
+            return { tier: 4, name: 'Mythic Aura' };
+        }
+
+        /**
+         * ============================================================================
+         * THREE.JS SCENE, CAMERA, LIGHTING & TERRAIN
+         * ============================================================================
+         */
+        const gameFrame = document.getElementById('game-frame');
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x48a9fe);
+        scene.fog = new THREE.Fog(0x7cc4ff, 75, 290);
+
+        const camera = new THREE.PerspectiveCamera(68, 9 / 16, 0.1, 400);
+        scene.add(camera);
+
+        function resizeRenderer() {
+            const w = gameFrame.clientWidth || window.innerWidth;
+            const h = gameFrame.clientHeight || window.innerHeight;
+            renderer.setSize(w, h, false);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+        }
+        window.addEventListener('resize', resizeRenderer);
+        resizeRenderer();
+
+        // Bright Cartoon Daylight Lighting
+        const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x4ade80, 0.9);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+        dirLight.position.set(22, 48, 18);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 5;
+        dirLight.shadow.camera.far = 160;
+        dirLight.shadow.camera.left = -40;
+        dirLight.shadow.camera.right = 40;
+        dirLight.shadow.camera.top = 40;
+        dirLight.shadow.camera.bottom = -40;
+        scene.add(dirLight);
+
+        /**
+         * Valley Terrain Height Function
+         * Gentle uphill slope along -Z with rolling hills and raised side banks.
+         */
+        function getTerrainHeight(x, z) {
+            const uphill = Math.max(0, -z) * 0.115;
+            const rolling = Math.sin(z * 0.055) * 1.15 + Math.cos(x * 0.09 + z * 0.03) * 0.55;
+            const sideBank = Math.pow(Math.max(0, Math.abs(x) - 8.5), 1.55) * 0.22;
+            return uphill + rolling + sideBank;
+        }
+
+        // Build Terrain Mesh with soft vertex-colored grass bands
+        const terrainGeo = new THREE.PlaneGeometry(140, 320, 56, 128);
+        terrainGeo.rotateX(-Math.PI / 2);
+        const posAttr = terrainGeo.attributes.position;
+        const colors = [];
+        const cLight = new THREE.Color(0x6bd425);
+        const cMid = new THREE.Color(0x52b81a);
+        const cDark = new THREE.Color(0x3f9c14);
+        const tmpColor = new THREE.Color();
+
+        for (let i = 0; i < posAttr.count; i++) {
+            const vx = posAttr.getX(i);
+            const vz = posAttr.getZ(i) - 140;
+            posAttr.setZ(i, vz);
+            const vy = getTerrainHeight(vx, vz);
+            posAttr.setY(i, vy);
+
+            const band = Math.floor(Math.abs(vz) / 12) % 2;
+            tmpColor.copy(band === 0 ? cLight : cMid);
+            if (Math.abs(vx) > 9.5) {
+                tmpColor.lerp(cDark, 0.45);
+            }
+            colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+        }
+        terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        terrainGeo.computeVertexNormals();
+
+        const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+        const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+        terrainMesh.receiveShadow = true;
+        scene.add(terrainMesh);
+
+        /**
+         * ============================================================================
+         * ENVIRONMENT PROPS (TREES, FENCES, BOULDERS, CLOUDS)
+         * ============================================================================
+         */
+        const envGroup = new THREE.Group();
+        scene.add(envGroup);
+
+        function createCartoonTree(x, z, scale = 1) {
+            const g = new THREE.Group();
+            const trunkMat = new THREE.MeshLambertMaterial({ color: 0x7c4a21 });
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.2, 7), trunkMat);
+            trunk.position.y = 1.1;
+            trunk.castShadow = true;
+            g.add(trunk);
+
+            const leafMat1 = new THREE.MeshLambertMaterial({ color: 0x22a634 });
+            const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x39c949 });
+
+            const puffs = [
+                { p: [0, 2.7, 0], r: 1.35, m: leafMat1 },
+                { p: [-0.8, 2.3, 0.3], r: 0.95, m: leafMat2 },
+                { p: [0.8, 2.4, -0.2], r: 1.0, m: leafMat1 },
+                { p: [0, 3.6, 0.1], r: 0.95, m: leafMat2 }
+            ];
+            puffs.forEach(pf => {
+                const s = new THREE.Mesh(new THREE.SphereGeometry(pf.r, 10, 8), pf.m);
+                s.position.set(...pf.p);
+                s.castShadow = true;
+                g.add(s);
+            });
+
+            const y = getTerrainHeight(x, z);
+            g.position.set(x, y - 0.15, z);
+            g.scale.setScalar(scale);
+            return g;
+        }
+
+        function createFenceSegment(x, z, rotY = 0) {
+            const g = new THREE.Group();
+            const woodMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
+            const postGeo = new THREE.BoxGeometry(0.22, 1.3, 0.22);
+            const p1 = new THREE.Mesh(postGeo, woodMat);
+            p1.position.set(-1.3, 0.65, 0);
+            const p2 = new THREE.Mesh(postGeo, woodMat);
+            p2.position.set(1.3, 0.65, 0);
+            const railGeo = new THREE.BoxGeometry(2.8, 0.18, 0.12);
+            const r1 = new THREE.Mesh(railGeo, woodMat);
+            r1.position.set(0, 0.95, 0);
+            const r2 = new THREE.Mesh(railGeo, woodMat);
+            r2.position.set(0, 0.45, 0);
+            g.add(p1, p2, r1, r2);
+            g.position.set(x, getTerrainHeight(x, z) - 0.1, z);
+            g.rotation.y = rotY;
+            return g;
+        }
+
+        function createCloud(x, y, z, scale = 1) {
+            const g = new THREE.Group();
+            const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.94 });
+            const spheres = [
+                [0, 0, 0, 2.2],
+                [-2.0, -0.3, 0.2, 1.5],
+                [2.1, -0.25, -0.1, 1.6],
+                [0.6, 0.8, 0.3, 1.4]
+            ];
+            spheres.forEach(([sx, sy, sz, sr]) => {
+                const m = new THREE.Mesh(new THREE.SphereGeometry(sr, 10, 8), mat);
+                m.position.set(sx, sy, sz);
+                g.add(m);
+            });
+            g.position.set(x, y, z);
+            g.scale.setScalar(scale);
+            return g;
+        }
+
+        // Populate Valley Trees, Fences & Clouds
+        for (let z = -8; z > -260; z -= 8.5) {
+            const leftX = -10.5 - (Math.abs(Math.sin(z * 0.21)) * 6);
+            const rightX = 10.5 + (Math.abs(Math.cos(z * 0.19)) * 6);
+            envGroup.add(createCartoonTree(leftX, z, 0.95 + (Math.abs(Math.sin(z)) * 0.55)));
+            envGroup.add(createCartoonTree(rightX, z - 2, 0.95 + (Math.abs(Math.cos(z)) * 0.55)));
+            envGroup.add(createCartoonTree(leftX - 7, z - 4, 1.2));
+            envGroup.add(createCartoonTree(rightX + 7, z - 5, 1.2));
+
+            if (z % 17 !== 0) {
+                envGroup.add(createFenceSegment(-9.2, z, Math.PI / 2));
+                envGroup.add(createFenceSegment(9.2, z, Math.PI / 2));
+            }
+        }
+
+        // Decorative foreground rock on right
+        const fgRock = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(1.05, 1),
+            new THREE.MeshLambertMaterial({ color: 0x7e8a97 })
+        );
+        fgRock.scale.set(1.3, 0.65, 1.0);
+        fgRock.position.set(4.6, getTerrainHeight(4.6, -9.5) + 0.2, -9.5);
+        fgRock.receiveShadow = true;
+        envGroup.add(fgRock);
+
+        // Fluffy Sky Clouds
+        const cloudCoords = [
+            [-14, 24, -45, 1.4], [14, 26, -55, 1.2], [2, 22, -70, 1.5],
+            [-22, 30, -105, 1.8], [18, 28, -115, 1.6], [0, 34, -155, 2.2]
+        ];
+        cloudCoords.forEach(c => envGroup.add(createCloud(...c)));
+
+        /**
+         * ============================================================================
+         * FIRST-PERSON BOW & ARROW MODELS (EVOLVE EVERY 5 UPGRADES)
+         * ============================================================================
+         */
+        const fpBowRoot = new THREE.Group();
+        camera.add(fpBowRoot);
+        fpBowRoot.position.set(0.46, -0.34, -0.82);
+        fpBowRoot.rotation.set(0.06, -0.14, 0.08);
+
+        let bowVisualGroup = new THREE.Group();
+        let nockedArrowGroup = new THREE.Group();
+        let bowStringMesh = null;
+        let handAuraMesh = null;
+        fpBowRoot.add(bowVisualGroup);
+
+        function createArrowGeometryGroup(tier) {
+            const g = new THREE.Group();
+
+            // Shaft
+            const shaftColor = tier === 0 ? 0x8b5a2b : tier === 4 ? 0x38bdf8 : 0x9a5b25;
+            const shaftMat = tier === 4
+                ? new THREE.MeshStandardMaterial({ color: shaftColor, emissive: 0x0284c7, emissiveIntensity: 0.7 })
+                : new THREE.MeshLambertMaterial({ color: shaftColor });
+
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.45, 8), shaftMat);
+            shaft.rotation.x = Math.PI / 2;
+            g.add(shaft);
+
+            // Tier 1+: Fletching Feathers
+            if (tier >= 1) {
+                const featherColor = tier === 4 ? 0x67e8f9 : (tier >= 3 ? 0xef4444 : 0xe2e8f0);
+                const fMat = new THREE.MeshLambertMaterial({ color: featherColor, side: THREE.DoubleSide });
+                const fGeo = new THREE.BoxGeometry(0.012, 0.14, 0.34);
+                for (let i = 0; i < 3; i++) {
+                    const f = new THREE.Mesh(fGeo, fMat);
+                    const angle = (i * Math.PI * 2) / 3;
+                    f.position.set(Math.cos(angle) * 0.075, Math.sin(angle) * 0.075, 0.52);
+                    f.rotation.z = angle + Math.PI / 2;
+                    g.add(f);
+                }
+            }
+
+            // Tier 2+: Arrowhead Tip
+            if (tier >= 2) {
+                const tipColor = tier === 2 ? 0x94a3b8 : (tier === 3 ? 0xdbeafe : 0x38bdf8);
+                const tipMat = tier === 4
+                    ? new THREE.MeshStandardMaterial({ color: tipColor, emissive: 0x38bdf8, emissiveIntensity: 1.0 })
+                    : new THREE.MeshLambertMaterial({ color: tipColor });
+                const tip = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.28, 4), tipMat);
+                tip.rotation.x = -Math.PI / 2;
+                tip.position.z = -0.82;
+                g.add(tip);
+            }
+
+            return g;
+        }
+
+        function rebuildBowModel() {
+            while (bowVisualGroup.children.length > 0) {
+                bowVisualGroup.remove(bowVisualGroup.children[0]);
+            }
+            handAuraMesh = null;
+
+            const { tier } = getStrengthTier(state.strengthLevel);
+            const woodColors = [0x8b5a2b, 0xa16207, 0x7c2d12, 0xeab308, 0x38bdf8];
+            const bowMat = tier >= 4
+                ? new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65 })
+                : new THREE.MeshLambertMaterial({ color: woodColors[tier] });
+
+            // Curved Bow Limbs
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0.02, -0.78, 0.12),
+                new THREE.Vector3(0.0, -0.35, -0.05),
+                new THREE.Vector3(0.0, 0.0, -0.10),
+                new THREE.Vector3(0.0, 0.35, -0.05),
+                new THREE.Vector3(0.02, 0.78, 0.12)
+            ]);
+            const limbRadius = tier === 0 ? 0.036 : (tier >= 2 ? 0.048 : 0.042);
+            const bowLimb = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, limbRadius, 8, false), bowMat);
+            bowVisualGroup.add(bowLimb);
+
+            // Rope Wrap at Top & Grip
+            const wrapMat = new THREE.MeshLambertMaterial({ color: tier >= 3 ? 0xfef08a : 0x5c3a21 });
+            const topWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.09, 8), wrapMat);
+            topWrap.position.set(0.015, 0.66, 0.07);
+            topWrap.rotation.x = 0.25;
+            bowVisualGroup.add(topWrap);
+
+            const gripWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.18, 8), wrapMat);
+            gripWrap.position.set(0, -0.04, -0.10);
+            bowVisualGroup.add(gripWrap);
+
+            // Bowstring
+            const stringMat = new THREE.MeshBasicMaterial({ color: tier >= 4 ? 0x67e8f9 : 0xf1f5f9 });
+            bowStringMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.52, 6), stringMat);
+            bowStringMesh.position.set(0.02, 0, 0.13);
+            bowVisualGroup.add(bowStringMesh);
+
+            // Stylized Bow Hand & Forearm
+            const skinMat = new THREE.MeshLambertMaterial({ color: 0xfdba8c });
+            const bowHand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), skinMat);
+            bowHand.position.set(-0.04, -0.04, -0.07);
+            bowHand.scale.set(0.95, 1.05, 1.1);
+            bowVisualGroup.add(bowHand);
+
+            const drawHand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), skinMat);
+            drawHand.position.set(0.10, -0.18, 0.22);
+            bowVisualGroup.add(drawHand);
+
+            // Tier 4+: Glowing Hand Aura
+            if (tier >= 4) {
+                const auraMat = new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.42
+                });
+                handAuraMesh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), auraMat);
+                handAuraMesh.position.copy(bowHand.position);
+                bowVisualGroup.add(handAuraMesh);
+            }
+
+            // Re-attach nocked arrow
+            rebuildNockedArrow();
+        }
+
+        function rebuildNockedArrow() {
+            if (nockedArrowGroup.parent) nockedArrowGroup.parent.remove(nockedArrowGroup);
+            const { tier } = getArrowTier(state.arrowLevel);
+            nockedArrowGroup = createArrowGeometryGroup(tier);
+            nockedArrowGroup.scale.setScalar(0.55);
+            nockedArrowGroup.position.set(-0.07, -0.01, -0.14);
+            nockedArrowGroup.rotation.set(0.02, 0.14, 0);
+            bowVisualGroup.add(nockedArrowGroup);
+        }
+
+        // Flying Arrow Mesh in World Space
+        const flyingArrowRoot = new THREE.Group();
+        flyingArrowRoot.visible = false;
+        scene.add(flyingArrowRoot);
+
+        function rebuildArrowModel() {
+            while (flyingArrowRoot.children.length > 0) {
+                flyingArrowRoot.remove(flyingArrowRoot.children[0]);
+            }
+            const { tier } = getArrowTier(state.arrowLevel);
+            const arrowMesh = createArrowGeometryGroup(tier);
+            flyingArrowRoot.add(arrowMesh);
+            rebuildNockedArrow();
+        }
+
+        // Flight Trail Ribbon Line
+        const MAX_TRAIL = 34;
+        const trailGeo = new THREE.BufferGeometry();
+        const trailPositions = new Float32Array(MAX_TRAIL * 3);
+        trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+        const trailMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+        const trailLine = new THREE.Line(trailGeo, trailMat);
+        trailLine.frustumCulled = false;
+        trailLine.visible = false;
+        scene.add(trailLine);
+
+        /**
+         * ============================================================================
+         * STATIONARY TARGETS (APPLES ON ROCKS, BULLSEYES, ENEMY SOLDIERS)
+         * ============================================================================
+         */
+        const targetsGroup = new THREE.Group();
+        scene.add(targetsGroup);
+
+        function createAppleTarget() {
+            const g = new THREE.Group();
+            // Boulder Base
+            const rock = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(0.95, 1),
+                new THREE.MeshLambertMaterial({ color: 0x7e8a97 })
+            );
+            rock.scale.set(1.2, 0.72, 1.0);
+            rock.position.y = 0.45;
+            rock.castShadow = true;
+            g.add(rock);
+
+            // Shiny Red Apple
+            const apple = new THREE.Mesh(
+                new THREE.SphereGeometry(0.56, 14, 12),
+                new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+            );
+            apple.position.y = 1.42;
+            apple.castShadow = true;
+            g.add(apple);
+
+            const stem = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.04, 0.05, 0.25, 6),
+                new THREE.MeshLambertMaterial({ color: 0x78350f })
+            );
+            stem.position.y = 2.02;
+            g.add(stem);
+
+            const leaf = new THREE.Mesh(
+                new THREE.SphereGeometry(0.16, 8, 6),
+                new THREE.MeshLambertMaterial({ color: 0x22c55e })
+            );
+            leaf.scale.set(1.5, 0.4, 0.8);
+            leaf.position.set(0.18, 2.04, 0);
+            g.add(leaf);
+
+            return { mesh: g, hitOffsetY: 1.45, radius: 1.25 };
+        }
+
+        function createBullseyeTarget() {
+            const g = new THREE.Group();
+            const woodMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
+
+            // Wooden Stand Legs
+            const legGeo = new THREE.CylinderGeometry(0.08, 0.09, 2.2, 6);
+            const l1 = new THREE.Mesh(legGeo, woodMat);
+            l1.position.set(-0.65, 1.0, 0);
+            l1.rotation.z = -0.22;
+            const l2 = new THREE.Mesh(legGeo, woodMat);
+            l2.position.set(0.65, 1.0, 0);
+            l2.rotation.z = 0.22;
+            g.add(l1, l2);
+
+            // Target Board Rings
+            const ringSpecs = [
+                { r: 1.15, z: 0.0, c: 0xdc2626 },
+                { r: 0.88, z: 0.04, c: 0xffffff },
+                { r: 0.60, z: 0.08, c: 0xdc2626 },
+                { r: 0.34, z: 0.12, c: 0xffffff },
+                { r: 0.16, z: 0.16, c: 0xdc2626 }
+            ];
+            ringSpecs.forEach(rs => {
+                const disc = new THREE.Mesh(
+                    new THREE.CylinderGeometry(rs.r, rs.r, 0.12, 20),
+                    new THREE.MeshLambertMaterial({ color: rs.c })
+                );
+                disc.rotation.x = Math.PI / 2;
+                disc.position.set(0, 1.75, rs.z);
+                disc.castShadow = true;
+                g.add(disc);
+            });
+
+            return { mesh: g, hitOffsetY: 1.75, radius: 1.45 };
+        }
+
+        function createSoldierTarget() {
+            const g = new THREE.Group();
+            const redMat = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
+            const metalMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+            const skinMat = new THREE.MeshLambertMaterial({ color: 0xfdba8c });
+            const woodMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+
+            // Tunic Body
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.35, 10), redMat);
+            body.position.y = 0.9;
+            body.castShadow = true;
+            g.add(body);
+
+            // Head & Helmet
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 10), skinMat);
+            head.position.y = 1.85;
+            g.add(head);
+
+            const helmet = new THREE.Mesh(
+                new THREE.SphereGeometry(0.40, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                metalMat
+            );
+            helmet.position.y = 1.92;
+            g.add(helmet);
+
+            const crest = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.30, 0.46), redMat);
+            crest.position.y = 2.34;
+            g.add(crest);
+
+            // Shield
+            const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 12), metalMat);
+            shield.rotation.x = Math.PI / 2;
+            shield.position.set(0.52, 1.05, 0.25);
+            g.add(shield);
+
+            // Spear
+            const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), woodMat);
+            spear.position.set(-0.56, 1.35, 0.15);
+            g.add(spear);
+
+            return { mesh: g, hitOffsetY: 1.35, radius: 1.35 };
+        }
+
+        function generateLevelTargets() {
+            while (targetsGroup.children.length > 0) {
+                targetsGroup.remove(targetsGroup.children[0]);
+            }
+            state.targets = [];
+
+            const lvl = state.level;
+            const layout = [
+                { type: 'apple', x: 3.6, z: -45, baseReward: 40 },
+                { type: 'soldier', x: -3.8, z: -52, baseReward: 65 },
+                { type: 'bullseye', x: 0.0, z: -58, baseReward: 55 },
+                { type: 'apple', x: -2.4, z: -70, baseReward: 70 },
+                { type: 'soldier', x: 2.2, z: -80, baseReward: 95 },
+                { type: 'bullseye', x: -4.2, z: -94, baseReward: 110 },
+                { type: 'apple', x: 4.0, z: -108, baseReward: 130 },
+                { type: 'soldier', x: 0.5, z: -124, baseReward: 165 },
+                { type: 'bullseye', x: -3.0, z: -142, baseReward: 200 },
+                { type: 'soldier', x: 1.8, z: -162, baseReward: 260 }
+            ];
+
+            layout.forEach((item, idx) => {
+                // Slightly offset x/z on higher levels for fresh layouts
+                const xOffset = lvl === 1 ? 0 : Math.sin(idx * 2.1 + lvl) * 2.2;
+                const zScale = 1 + (lvl - 1) * 0.12;
+                const x = Math.max(-7.2, Math.min(7.2, item.x + xOffset));
+                const z = item.z * zScale;
+
+                let built;
+                if (item.type === 'apple') built = createAppleTarget();
+                else if (item.type === 'bullseye') built = createBullseyeTarget();
+                else built = createSoldierTarget();
+
+                const y = getTerrainHeight(x, z);
+                built.mesh.position.set(x, y, z);
+                targetsGroup.add(built.mesh);
+
+                state.targets.push({
+                    type: item.type,
+                    mesh: built.mesh,
+                    pos: new THREE.Vector3(x, y + built.hitOffsetY, z),
+                    radius: built.radius,
+                    reward: Math.round(item.baseReward * Math.pow(1.45, lvl - 1)),
+                    alive: true
+                });
+            });
+        }
+
+        /**
+         * ============================================================================
+         * HIT PARTICLES & 3D WIND STREAK LINES
+         * ============================================================================
+         */
+        function spawnBurstParticles(pos, colorHex) {
+            const geo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+            const mat = new THREE.MeshLambertMaterial({ color: colorHex });
+            for (let i = 0; i < 14; i++) {
+                const m = new THREE.Mesh(geo, mat);
+                m.position.copy(pos);
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 9,
+                    Math.random() * 6 + 2,
+                    (Math.random() - 0.5) * 9
+                );
+                scene.add(m);
+                state.particles.push({ mesh: m, vel, life: 0.75 });
+            }
+        }
+
+        function spawnWindStreak(windDirWorld) {
+            const len = 1.6 + Math.random() * 1.4;
+            const geo = new THREE.CylinderGeometry(0.022, 0.022, len, 5);
+            geo.rotateX(Math.PI / 2);
+            const isCyan = Math.random() > 0.35;
+            const mat = new THREE.MeshBasicMaterial({
+                color: isCyan ? 0x67e8f9 : 0xffffff,
+                transparent: true,
+                opacity: 0.78
+            });
+            const m = new THREE.Mesh(geo, mat);
+
+            // Spawn slightly upwind around the arrow
+            const spread = new THREE.Vector3(
+                (Math.random() - 0.5) * 3.6,
+                (Math.random() - 0.5) * 2.6,
+                (Math.random() - 0.5) * 3.0
+            );
+            m.position.copy(state.arrowPos).add(spread).addScaledVector(windDirWorld, -2.0);
+            m.lookAt(m.position.clone().add(windDirWorld));
+            scene.add(m);
+
+            state.windLines.push({
+                mesh: m,
+                vel: windDirWorld.clone().multiplyScalar(22 + Math.random() * 10),
+                life: 0.26
+            });
+        }
+
+        /**
+         * ============================================================================
+         * UI REFERENCES & FLOATING POPUPS
+         * ============================================================================
+         */
+        const reticleEl = document.getElementById('reticle');
+        const reticleOuterRing = document.getElementById('reticle-outer-ring');
+        const reticleTicks = document.querySelectorAll('.reticle-tick');
+        const timingBarContainer = document.getElementById('timing-bar-container');
+        const timingNeedle = document.getElementById('timing-needle');
+        const timingRingContainer = document.getElementById('timing-ring-container');
+        const timingRingCircle = document.getElementById('timing-ring-circle');
+        const timingArcContainer = document.getElementById('timing-arc-container');
+        const timingArcNeedle = document.getElementById('timing-arc-needle');
+        const timingVertContainer = document.getElementById('timing-vert-container');
+        const timingNeedleVert = document.getElementById('timing-needle-vert');
+        const timingRampContainer = document.getElementById('timing-ramp-container');
+        const timingRampSegmentsGroup = document.getElementById('timing-ramp-segments');
+
+        // Build 15 segmented bars from bottom (red) to top (bright green) inside the tapered wedge
+        const RAMP_SEGMENT_COUNT = 15;
+        const rampSegmentEls = [];
+        (function initRampSegments() {
+            const svgNS = 'http://www.w3.org/2000/svg';
+            const totalHeight = 92; // y from 8 to 100
+            const step = totalHeight / RAMP_SEGMENT_COUNT;
+            const barH = step - 1.6;
+
+            for (let i = 0; i < RAMP_SEGMENT_COUNT; i++) {
+                const t = i / (RAMP_SEGMENT_COUNT - 1); // 0 (bottom) -> 1 (top)
+                const hue = Math.round(t * 120); // 0=red -> 35=orange -> 60=yellow -> 120=green
+                const rect = document.createElementNS(svgNS, 'rect');
+                const y = 100 - (i + 1) * step + 0.8;
+                rect.setAttribute('x', '7');
+                rect.setAttribute('y', y.toFixed(2));
+                rect.setAttribute('width', '22');
+                rect.setAttribute('height', barH.toFixed(2));
+                rect.setAttribute('fill', `hsl(${hue}, 95%, 50%)`);
+                rect.setAttribute('fill-opacity', '0');
+                timingRampSegmentsGroup.appendChild(rect);
+                rampSegmentEls.push(rect);
+            }
+        })();
+
+        const joystickEl = document.getElementById('virtual-joystick');
+        const joystickKnobEl = document.getElementById('joystick-knob');
+        const joystickTutorialEl = document.getElementById('joystick-tutorial');
+        const tutorialFingerEl = document.getElementById('tutorial-finger');
+        const tutorialLabelEl = document.getElementById('tutorial-label');
+
+        // Build exact Lissajous infinity path so the finger tracks it pixel-for-pixel
+        (function initInfinityTutorialPath() {
+            const pts = [];
+            const steps = 64;
+            for (let i = 0; i <= steps; i++) {
+                const t = (i / steps) * Math.PI * 2;
+                const x = 80 + 54 * Math.sin(t);
+                const y = 42 + 22 * Math.sin(2 * t);
+                pts.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`);
+            }
+            const d = pts.join(' ') + ' Z';
+            document.getElementById('tutorial-infinity-shadow').setAttribute('d', d);
+            document.getElementById('tutorial-infinity-track').setAttribute('d', d);
+        })();
+        const topHud = document.getElementById('top-hud');
+        const upgradeDeck = document.getElementById('upgrade-deck');
+        const flightHud = document.getElementById('flight-hud');
+        const distanceDisplay = document.getElementById('distance-display');
+        const instructionBanner = document.getElementById('instruction-banner');
+        const instructionText = document.getElementById('instruction-text');
+        const runSummaryEl = document.getElementById('run-summary');
+        const levelUpBanner = document.getElementById('level-up-banner');
+        const popupContainer = document.getElementById('popup-container');
+
+        function setAimingUIHidden(hidden) {
+            if (hidden) {
+                topHud.style.transform = 'translateY(-150%)';
+                topHud.style.opacity = '0';
+                upgradeDeck.style.transform = 'translateY(120%)';
+                instructionBanner.style.opacity = '0';
+                instructionBanner.style.transform = 'translate(-50%, -20px)';
+                debugPanel.classList.add('hidden');
+            } else {
+                topHud.style.transform = 'translateY(0%)';
+                topHud.style.opacity = '1';
+                instructionBanner.style.opacity = '1';
+                instructionBanner.style.transform = 'translate(-50%, 0px)';
+                if (state.phase === 'AIM') {
+                    upgradeDeck.style.transform = 'translateY(0%)';
+                }
+            }
+        }
+
+        function spawnFloatingPopup(mainText, subText = '', colorClass = 'text-amber-300') {
+            const el = document.createElement('div');
+            el.className = 'floating-popup absolute left-1/2 top-[38%] text-center z-40';
+            el.innerHTML = `
+                <div class="${colorClass} text-2xl font-black text-outline tracking-wide whitespace-nowrap">${mainText}</div>
+                ${subText ? `<div class="text-white text-xs font-extrabold text-outline-sm mt-0.5 whitespace-nowrap">${subText}</div>` : ''}
+            `;
+            popupContainer.appendChild(el);
+            setTimeout(() => el.remove(), 1350);
+        }
+
+        function syncTimingUI() {
+            timingBarContainer.classList.add('hidden');
+            timingRingContainer.classList.add('hidden');
+            timingArcContainer.classList.add('hidden');
+            timingVertContainer.classList.add('hidden');
+            timingRampContainer.classList.add('hidden');
+
+            // Reset diegetic reticle & bow draw offsets
+            if (reticleOuterRing) reticleOuterRing.setAttribute('stroke', '#ffffff');
+            reticleTicks.forEach(tick => {
+                tick.setAttribute('fill', '#ffffff');
+                tick.setAttribute('stroke', '#000000');
+            });
+            if (nockedArrowGroup) nockedArrowGroup.position.set(-0.07, -0.01, -0.14);
+            if (bowStringMesh) bowStringMesh.position.set(0.02, 0, 0.13);
+
+            if (state.phase !== 'AIM' || !TUNING.timingEnabled) return;
+
+            if (TUNING.timingStyle === 'horizontal') timingBarContainer.classList.remove('hidden');
+            else if (TUNING.timingStyle === 'ring') timingRingContainer.classList.remove('hidden');
+            else if (TUNING.timingStyle === 'arc') timingArcContainer.classList.remove('hidden');
+            else if (TUNING.timingStyle === 'vertical') timingVertContainer.classList.remove('hidden');
+            else if (TUNING.timingStyle === 'ramp') timingRampContainer.classList.remove('hidden');
+        }
+
+        function updateHUD() {
+            document.getElementById('level-display').textContent = `LEVEL ${state.level}`;
+            document.getElementById('coin-display').textContent = state.coins.toLocaleString();
+
+            const aliveCount = state.targets.filter(t => t.alive).length;
+            document.getElementById('targets-remaining').textContent = `${aliveCount} / ${state.targets.length}`;
+
+            const arrowCost = getUpgradeCost('arrow');
+            const strengthCost = getUpgradeCost('strength');
+            const incomeCost = getUpgradeCost('income');
+
+            document.getElementById('lvl-arrow').textContent = `Lv. ${state.arrowLevel}`;
+            document.getElementById('lvl-strength').textContent = `Lv. ${state.strengthLevel}`;
+            document.getElementById('lvl-income').textContent = `Lv. ${state.incomeLevel}`;
+
+            document.getElementById('tier-arrow-badge').textContent = getArrowTier(state.arrowLevel).name;
+            document.getElementById('tier-strength-badge').textContent = getStrengthTier(state.strengthLevel).name;
+            document.getElementById('tier-income-badge').textContent = `${getIncomeMultiplier().toFixed(2)}x Cash`;
+
+            document.getElementById('cost-arrow').textContent = arrowCost.toLocaleString();
+            document.getElementById('cost-strength').textContent = strengthCost.toLocaleString();
+            document.getElementById('cost-income').textContent = incomeCost.toLocaleString();
+
+            const btnArrow = document.getElementById('btn-arrow');
+            const btnStrength = document.getElementById('btn-strength');
+            const btnIncome = document.getElementById('btn-income');
+
+            btnArrow.disabled = state.coins < arrowCost;
+            btnStrength.disabled = state.coins < strengthCost;
+            btnIncome.disabled = state.coins < incomeCost;
+
+            document.getElementById('card-arrow').classList.toggle('disabled', btnArrow.disabled);
+            document.getElementById('card-strength').classList.toggle('disabled', btnStrength.disabled);
+            document.getElementById('card-income').classList.toggle('disabled', btnIncome.disabled);
+        }
+
+        function buyUpgrade(type) {
+            const cost = getUpgradeCost(type);
+            if (state.coins < cost) return;
+            state.coins -= cost;
+
+            let isEvolution = false;
+            if (type === 'arrow') {
+                const prevTier = getArrowTier(state.arrowLevel).tier;
+                state.arrowLevel++;
+                const nextInfo = getArrowTier(state.arrowLevel);
+                if (nextInfo.tier > prevTier) {
+                    isEvolution = true;
+                    spawnFloatingPopup('ARROW EVOLVED!', nextInfo.name, 'text-sky-300');
+                }
+                rebuildArrowModel();
+            } else if (type === 'strength') {
+                const prevTier = getStrengthTier(state.strengthLevel).tier;
+                state.strengthLevel++;
+                const nextInfo = getStrengthTier(state.strengthLevel);
+                if (nextInfo.tier > prevTier) {
+                    isEvolution = true;
+                    spawnFloatingPopup('BOW EVOLVED!', nextInfo.name, 'text-fuchsia-300');
+                }
+                rebuildBowModel();
+            } else if (type === 'income') {
+                state.incomeLevel++;
+            }
+
+            sfx.playUpgrade(isEvolution);
+            updateHUD();
+        }
+
+        document.getElementById('btn-arrow').addEventListener('click', (e) => {
+            e.stopPropagation();
+            buyUpgrade('arrow');
+        });
+        document.getElementById('btn-strength').addEventListener('click', (e) => {
+            e.stopPropagation();
+            buyUpgrade('strength');
+        });
+        document.getElementById('btn-income').addEventListener('click', (e) => {
+            e.stopPropagation();
+            buyUpgrade('income');
+        });
+        document.getElementById('mute-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isMuted = sfx.toggleMute();
+            document.getElementById('sound-on-icon').classList.toggle('hidden', isMuted);
+            document.getElementById('sound-off-icon').classList.toggle('hidden', !isMuted);
+        });
+
+        /**
+         * ============================================================================
+         * PHYSICS TUNING PANEL & HARD RESET
+         * ============================================================================
+         */
+        const debugPanel = document.getElementById('debug-panel');
+        document.getElementById('debug-toggle-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            debugPanel.classList.toggle('hidden');
+        });
+        debugPanel.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+        function bindSlider(id, valId, key) {
+            const el = document.getElementById(id);
+            const valEl = document.getElementById(valId);
+            el.addEventListener('input', () => {
+                TUNING[key] = parseFloat(el.value);
+                valEl.textContent = el.value;
+            });
+        }
+        bindSlider('tune-grav', 'val-grav', 'baseGravity');
+        bindSlider('tune-speed', 'val-speed', 'baseSpeed');
+        bindSlider('tune-turn', 'val-turn', 'baseSteer');
+        bindSlider('tune-drag', 'val-drag', 'airDrag');
+        bindSlider('tune-timingspeed', 'val-timingspeed', 'timingSpeed');
+
+        document.getElementById('tune-turndrop').addEventListener('change', (e) => {
+            TUNING.turnDropsAlt = e.target.checked;
+        });
+        document.getElementById('tune-windcontrol').addEventListener('change', (e) => {
+            TUNING.windControl = e.target.checked;
+        });
+        document.getElementById('tune-timing').addEventListener('change', (e) => {
+            TUNING.timingEnabled = e.target.checked;
+            syncTimingUI();
+        });
+        document.getElementById('tune-timing-style').addEventListener('change', (e) => {
+            TUNING.timingStyle = e.target.value;
+            syncTimingUI();
+        });
+
+        document.getElementById('mid-game-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.level = 1;
+            state.coins = 5000;
+            state.arrowLevel = 10;
+            state.strengthLevel = 10;
+            state.incomeLevel = 5;
+            resetToAimPhase();
+            rebuildBowModel();
+            rebuildArrowModel();
+            generateLevelTargets();
+            // Clear the first 4 closest targets so you start mid-way through the level
+            for (let i = 0; i < Math.min(4, state.targets.length); i++) {
+                state.targets[i].alive = false;
+                state.targets[i].mesh.visible = false;
+            }
+            updateHUD();
+            sfx.playUpgrade(true);
+            spawnFloatingPopup('MID-GAME LOADED', 'Lv.10 Gear • 5,000 Coins', 'text-amber-300');
+        });
+
+        document.getElementById('reset-game-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.level = 1;
+            state.coins = 250;
+            state.arrowLevel = 1;
+            state.strengthLevel = 1;
+            state.incomeLevel = 1;
+            state.joystickTutorialDone = false;
+            resetToAimPhase();
+            rebuildBowModel();
+            rebuildArrowModel();
+            generateLevelTargets();
+            updateHUD();
+            spawnFloatingPopup('GAME RESET', 'Back to Level 1', 'text-red-400');
+        });
+
+        /**
+         * ============================================================================
+         * AIMING, FIRING & RUN COMPLETION FLOW
+         * ============================================================================
+         */
+        function resetToAimPhase() {
+            state.phase = 'AIM';
+            state.isDragging = false;
+            state.joyActive = false;
+            state.joyVec = { x: 0, y: 0 };
+            state.activePointerId = null;
+            state.aimYaw = 0;
+            state.aimPitch = 0.08;
+            state.runTargetCoins = 0;
+            state.trailPoints = [];
+
+            flyingArrowRoot.visible = false;
+            trailLine.visible = false;
+            fpBowRoot.visible = true;
+
+            reticleEl.classList.remove('hidden');
+            joystickEl.classList.add('hidden');
+            joystickTutorialEl.classList.add('hidden');
+            flightHud.classList.add('hidden');
+            runSummaryEl.classList.add('hidden');
+            setAimingUIHidden(false);
+            upgradeDeck.style.transform = 'translateY(0%)';
+            instructionText.textContent = 'Drag to aim • Release to shoot';
+            syncTimingUI();
+
+            const baseGroundY = getTerrainHeight(0, 0);
+            camera.position.set(0, baseGroundY + 2.3, 0);
+            camera.rotation.order = 'YXZ';
+            camera.rotation.set(state.aimPitch, state.aimYaw, 0);
+        }
+
+        function fireArrow() {
+            state.phase = 'FLIGHT';
+            state.isDragging = false;
+            setAimingUIHidden(false);
+            upgradeDeck.style.transform = 'translateY(120%)';
+            reticleEl.classList.add('hidden');
+            syncTimingUI();
+
+            fpBowRoot.visible = false;
+            flyingArrowRoot.visible = true;
+            trailLine.visible = true;
+            flightHud.classList.remove('hidden');
+            instructionText.textContent = TUNING.windControl
+                ? 'Drag joystick to push with wind'
+                : 'Drag joystick to steer arrow';
+
+            if (!state.joystickTutorialDone) {
+                state.tutorialPhase = 0;
+                tutorialLabelEl.textContent = TUNING.windControl ? 'DRAG WIND' : 'DRAG TO STEER';
+                joystickTutorialEl.classList.remove('hidden');
+            }
+
+            let powerMult = 1.0;
+            let isPerfect = false;
+            if (TUNING.timingEnabled) {
+                const res = evaluateTimingPower(state.timingPos);
+                powerMult = res.mult;
+                isPerfect = res.isPerfect;
+                if (isPerfect) {
+                    spawnFloatingPopup('Perfect', '', 'text-emerald-400');
+                }
+            }
+
+            sfx.playShoot(isPerfect);
+
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            dir.normalize();
+
+            state.arrowPos.copy(camera.position).addScaledVector(dir, 1.0);
+            state.startZ = state.arrowPos.z;
+            state.arrowVel.copy(dir).multiplyScalar(getLaunchSpeed() * powerMult);
+            state.arrowYaw = state.aimYaw;
+            state.arrowPitch = state.aimPitch;
+            state.runTargetCoins = 0;
+            state.trailPoints = [state.arrowPos.clone()];
+
+            flyingArrowRoot.position.copy(state.arrowPos);
+            flyingArrowRoot.lookAt(state.arrowPos.clone().add(state.arrowVel));
+        }
+
+        function endRun() {
+            if (state.phase !== 'FLIGHT') return;
+            state.phase = 'LANDED';
+            state.joyActive = false;
+            state.joyVec = { x: 0, y: 0 };
+            state.activePointerId = null;
+            joystickEl.classList.add('hidden');
+            joystickTutorialEl.classList.add('hidden');
+            sfx.playGroundHit();
+
+            const dist = Math.max(0, Math.round(state.startZ - state.arrowPos.z));
+            const distCoins = Math.round(dist * 0.65 * getIncomeMultiplier());
+            state.coins += distCoins;
+            const totalRunCoins = distCoins + state.runTargetCoins;
+
+            document.getElementById('summary-distance').textContent = `Distance: ${dist}m`;
+            document.getElementById('summary-coins').textContent = totalRunCoins.toLocaleString();
+            runSummaryEl.classList.remove('hidden');
+            updateHUD();
+
+            const allCleared = state.targets.length > 0 && state.targets.every(t => !t.alive);
+            if (allCleared) {
+                sfx.playLevelClear();
+                state.level++;
+                document.getElementById('level-up-sub').textContent = `Advancing to Level ${state.level}...`;
+                levelUpBanner.classList.remove('hidden');
+                setTimeout(() => {
+                    levelUpBanner.classList.add('hidden');
+                    generateLevelTargets();
+                    resetToAimPhase();
+                    updateHUD();
+                }, 1800);
+            } else {
+                setTimeout(() => {
+                    resetToAimPhase();
+                    updateHUD();
+                }, 1350);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * POINTER & FLOATING VIRTUAL JOYSTICK INPUT HANDLERS
+         * ============================================================================
+         */
+        gameFrame.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('#upgrade-deck') ||
+                e.target.closest('#debug-panel') ||
+                e.target.closest('#mute-btn') ||
+                e.target.closest('#debug-toggle-btn')) {
+                return;
+            }
+            sfx.init();
+
+            if (state.phase === 'AIM') {
+                state.activePointerId = e.pointerId;
+                state.isDragging = true;
+                state.dragStart = { x: e.clientX, y: e.clientY };
+                setAimingUIHidden(true);
+                sfx.playDraw();
+            } else if (state.phase === 'FLIGHT') {
+                state.activePointerId = e.pointerId;
+                state.joyActive = true;
+                state.joystickTutorialDone = true;
+                joystickTutorialEl.classList.add('hidden');
+                const rect = gameFrame.getBoundingClientRect();
+                const rx = e.clientX - rect.left;
+                const ry = e.clientY - rect.top;
+                state.joyOrigin = { x: rx, y: ry };
+                state.joyVec = { x: 0, y: 0 };
+                joystickEl.style.left = `${rx}px`;
+                joystickEl.style.top = `${ry}px`;
+                joystickKnobEl.style.transform = 'translate(0px, 0px)';
+                joystickEl.classList.remove('hidden');
+            }
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== state.activePointerId) return;
+
+            if (state.phase === 'AIM' && state.isDragging) {
+                const dx = e.clientX - state.dragStart.x;
+                const dy = e.clientY - state.dragStart.y;
+                state.dragStart = { x: e.clientX, y: e.clientY };
+
+                state.aimYaw = Math.max(-0.65, Math.min(0.65, state.aimYaw - dx * 0.0042));
+                state.aimPitch = Math.max(-0.25, Math.min(0.68, state.aimPitch - dy * 0.0042));
+            } else if (state.phase === 'FLIGHT' && state.joyActive) {
+                const rect = gameFrame.getBoundingClientRect();
+                const rx = e.clientX - rect.left;
+                const ry = e.clientY - rect.top;
+                let ox = rx - state.joyOrigin.x;
+                let oy = ry - state.joyOrigin.y;
+                const maxR = 44;
+                const mag = Math.hypot(ox, oy);
+                if (mag > maxR) {
+                    ox = (ox / mag) * maxR;
+                    oy = (oy / mag) * maxR;
+                }
+                state.joyVec = { x: ox / maxR, y: -oy / maxR };
+                joystickKnobEl.style.transform = `translate(${ox}px, ${oy}px)`;
+            }
+        });
+
+        function handlePointerRelease(e) {
+            if (e.pointerId !== state.activePointerId) return;
+
+            if (state.phase === 'AIM' && state.isDragging) {
+                state.activePointerId = null;
+                fireArrow();
+            } else if (state.phase === 'FLIGHT' && state.joyActive) {
+                state.activePointerId = null;
+                state.joyActive = false;
+                state.joyVec = { x: 0, y: 0 };
+                joystickEl.classList.add('hidden');
+            }
+        }
+        window.addEventListener('pointerup', handlePointerRelease);
+        window.addEventListener('pointercancel', handlePointerRelease);
+
+        /**
+         * ============================================================================
+         * MAIN ANIMATION & PHYSICS LOOP
+         * ============================================================================
+         */
+        let lastTime = performance.now();
+        let windSpawnTimer = 0;
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+            lastTime = now;
+
+            // Animate mythic hand aura if unlocked
+            if (handAuraMesh) {
+                const s = 1 + Math.sin(now * 0.007) * 0.14;
+                handAuraMesh.scale.setScalar(s);
+            }
+
+            if (state.phase === 'AIM') {
+                camera.rotation.order = 'YXZ';
+                camera.rotation.set(state.aimPitch, state.aimYaw, 0);
+
+                if (TUNING.timingEnabled) {
+                    state.timingPhase += dt * TUNING.timingSpeed;
+                    state.timingPos = (Math.sin(state.timingPhase) + 1) * 0.5;
+                    const inGreen = Math.abs(state.timingPos - 0.5) <= 0.14;
+
+                    if (TUNING.timingStyle === 'horizontal') {
+                        timingNeedle.style.left = `${(state.timingPos * 100).toFixed(1)}%`;
+                    } else if (TUNING.timingStyle === 'vertical') {
+                        timingNeedleVert.style.bottom = `${(state.timingPos * 100).toFixed(1)}%`;
+                    } else if (TUNING.timingStyle === 'ring') {
+                        const r = 54 - state.timingPos * 36;
+                        timingRingCircle.setAttribute('r', r.toFixed(1));
+                        timingRingCircle.setAttribute('stroke', inGreen ? '#4ade80' : '#ffffff');
+                    } else if (TUNING.timingStyle === 'arc') {
+                        const deg = (state.timingPos - 0.5) * 110;
+                        timingArcNeedle.setAttribute('transform', `rotate(${deg.toFixed(1)} 68 68)`);
+                    } else if (TUNING.timingStyle === 'diegetic') {
+                        const pull = Math.sin(state.timingPos * Math.PI) * 0.14;
+                        if (nockedArrowGroup) nockedArrowGroup.position.z = -0.14 + pull;
+                        if (bowStringMesh) bowStringMesh.position.z = 0.13 + pull * 0.7;
+                        if (reticleOuterRing) reticleOuterRing.setAttribute('stroke', inGreen ? '#4ade80' : '#ffffff');
+                        reticleTicks.forEach(tick => {
+                            tick.setAttribute('fill', inGreen ? '#4ade80' : '#ffffff');
+                            tick.setAttribute('stroke', inGreen ? '#15803d' : '#000000');
+                        });
+                    } else if (TUNING.timingStyle === 'ramp') {
+                        const litCount = Math.round(state.timingPos * RAMP_SEGMENT_COUNT);
+                        for (let i = 0; i < RAMP_SEGMENT_COUNT; i++) {
+                            rampSegmentEls[i].setAttribute('fill-opacity', i < litCount ? '1' : '0');
+                        }
+                    }
+                }
+            } else if (state.phase === 'FLIGHT') {
+                if (!state.joystickTutorialDone && !joystickTutorialEl.classList.contains('hidden')) {
+                    state.tutorialPhase += dt * 2.8;
+                    const tx = 80 + 54 * Math.sin(state.tutorialPhase);
+                    const ty = 42 + 22 * Math.sin(2 * state.tutorialPhase);
+                    tutorialFingerEl.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)`;
+                }
+
+                const g = getEffectiveGravity();
+                const steer = getSteerRate();
+
+                // Apply gravity & air drag
+                state.arrowVel.y -= g * dt;
+                const dragFactor = Math.max(0.85, 1 - TUNING.airDrag * dt);
+                state.arrowVel.multiplyScalar(dragFactor);
+
+                // In-flight joystick control
+                if (state.joyActive && (Math.abs(state.joyVec.x) > 0.04 || Math.abs(state.joyVec.y) > 0.04)) {
+                    if (TUNING.turnDropsAlt) {
+                        state.arrowVel.y -= Math.abs(state.joyVec.x) * g * 0.75 * dt;
+                    }
+
+                    if (TUNING.windControl) {
+                        // Wind force pushes arrow velocity laterally & vertically (updraft capped below gravity)
+                        state.arrowVel.x += state.joyVec.x * steer * 6.5 * dt;
+                        if (state.joyVec.y > 0) {
+                            const updraft = Math.min(state.joyVec.y * steer * 3.8, g * 0.42);
+                            state.arrowVel.y += updraft * dt;
+                        } else {
+                            state.arrowVel.y += state.joyVec.y * steer * 6.0 * dt;
+                        }
+
+                        // Spawn animated 3D wind streaks in direction of push
+                        windSpawnTimer -= dt;
+                        if (windSpawnTimer <= 0) {
+                            windSpawnTimer = 0.04;
+                            const windDir = new THREE.Vector3(state.joyVec.x, state.joyVec.y, 0).normalize();
+                            spawnWindStreak(windDir);
+                        }
+                    } else {
+                        // Direct steering mode
+                        const turnAngle = -state.joyVec.x * steer * 0.85 * dt;
+                        const cosA = Math.cos(turnAngle);
+                        const sinA = Math.sin(turnAngle);
+                        const vx = state.arrowVel.x;
+                        const vz = state.arrowVel.z;
+                        state.arrowVel.x = vx * cosA + vz * sinA;
+                        state.arrowVel.z = -vx * sinA + vz * cosA;
+
+                        if (state.joyVec.y > 0) {
+                            const glideAssist = Math.min(state.joyVec.y * steer * 3.5, g * 0.42);
+                            state.arrowVel.y += glideAssist * dt;
+                        } else {
+                            state.arrowVel.y += state.joyVec.y * steer * 6.5 * dt;
+                        }
+                    }
+                }
+
+                // Integrate arrow position
+                state.arrowPos.addScaledVector(state.arrowVel, dt);
+                flyingArrowRoot.position.copy(state.arrowPos);
+                if (state.arrowVel.lengthSq() > 0.01) {
+                    flyingArrowRoot.lookAt(state.arrowPos.clone().add(state.arrowVel));
+                }
+
+                // Update trail line
+                state.trailPoints.push(state.arrowPos.clone());
+                if (state.trailPoints.length > MAX_TRAIL) state.trailPoints.shift();
+                const posArr = trailGeo.attributes.position.array;
+                for (let i = 0; i < MAX_TRAIL; i++) {
+                    const pt = state.trailPoints[Math.min(i, state.trailPoints.length - 1)];
+                    posArr[i * 3] = pt.x;
+                    posArr[i * 3 + 1] = pt.y;
+                    posArr[i * 3 + 2] = pt.z;
+                }
+                trailGeo.attributes.position.needsUpdate = true;
+
+                // Chase camera behind the arrow
+                const desiredCamPos = new THREE.Vector3(
+                    state.arrowPos.x * 0.85,
+                    state.arrowPos.y + 1.35,
+                    state.arrowPos.z + 4.1
+                );
+                camera.position.lerp(desiredCamPos, Math.min(1, dt * 8.5));
+                camera.lookAt(state.arrowPos.x, state.arrowPos.y + 0.15, state.arrowPos.z - 5.5);
+
+                // Update live flight distance HUD
+                const currentDist = Math.max(0, Math.round(state.startZ - state.arrowPos.z));
+                distanceDisplay.textContent = `${currentDist}m`;
+
+                // Check collisions against stationary targets
+                for (let i = 0; i < state.targets.length; i++) {
+                    const t = state.targets[i];
+                    if (!t.alive) continue;
+                    if (state.arrowPos.distanceTo(t.pos) <= t.radius) {
+                        t.alive = false;
+                        t.mesh.visible = false;
+                        const earned = Math.round(t.reward * getIncomeMultiplier());
+                        state.coins += earned;
+                        state.runTargetCoins += earned;
+                        sfx.playHitTarget(t.type === 'soldier');
+
+                        const burstColor = t.type === 'apple' ? 0xef4444 : (t.type === 'bullseye' ? 0xfef08a : 0xb91c1c);
+                        spawnBurstParticles(t.pos, burstColor);
+                        spawnFloatingPopup(`+${earned} $`, `${t.type.toUpperCase()} HIT!`, 'text-amber-300');
+                        updateHUD();
+                    }
+                }
+
+                // Check ground impact or out-of-bounds
+                const groundY = getTerrainHeight(state.arrowPos.x, state.arrowPos.z);
+                if (state.arrowPos.y <= groundY + 0.15 || state.arrowPos.z < -265 || Math.abs(state.arrowPos.x) > 35) {
+                    state.arrowPos.y = Math.max(state.arrowPos.y, groundY + 0.15);
+                    flyingArrowRoot.position.copy(state.arrowPos);
+                    endRun();
+                }
+            }
+
+            // Update hit burst particles
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.life -= dt;
+                p.vel.y -= 14 * dt;
+                p.mesh.position.addScaledVector(p.vel, dt);
+                p.mesh.rotation.x += 6 * dt;
+                p.mesh.rotation.y += 5 * dt;
+                p.mesh.scale.setScalar(Math.max(0.01, p.life / 0.75));
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    state.particles.splice(i, 1);
+                }
+            }
+
+            // Update 3D wind streak lines
+            for (let i = state.windLines.length - 1; i >= 0; i--) {
+                const w = state.windLines[i];
+                w.life -= dt;
+                w.mesh.position.addScaledVector(w.vel, dt);
+                w.mesh.material.opacity = Math.max(0, (w.life / 0.26) * 0.78);
+                if (w.life <= 0) {
+                    scene.remove(w.mesh);
+                    state.windLines.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            rebuildBowModel();
+            rebuildArrowModel();
+            generateLevelTargets();
+            resetToAimPhase();
+            updateHUD();
+            lastTime = performance.now();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
