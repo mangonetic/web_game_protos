@@ -312,7 +312,20 @@
       -webkit-text-stroke:5px #58210d;paint-order:stroke fill;text-shadow:0 4px #d74f0c,0 7px #58210d;
       transform:translateX(-50%) rotate(-6deg)}
     </style>
-<style>#joystick-tutorial{left:30%!important;bottom:12%!important}</style></head>
+<style>#joystick-tutorial{left:30%!important;bottom:12%!important}</style><style>
+#wind-meter{position:absolute;left:50%;transform:translateX(-50%);bottom:max(3.5%,env(safe-area-inset-bottom));z-index:26;pointer-events:none;width:min(56%,224px);padding:6px 12px 9px;border:1.5px solid #8cdfff9c;border-radius:17px;background:#0a2348df;box-shadow:0 3px 8px #11203642;color:#effcff;font-weight:700;font-size:12px}
+#wind-meter[hidden]{display:none}
+#wind-meter header{display:flex;align-items:center;gap:6px;letter-spacing:.4px}
+#wind-meter output{margin-left:auto;color:#8af3ff;font-variant-numeric:tabular-nums}
+#wind-meter svg{color:#80efff;width:21px;height:18px}
+#wind-track{margin-top:4px;background:#061933;box-shadow:0 1px 0 #668cbe85;border-radius:9px;overflow:hidden;padding:2px}
+#wind-fill{height:8px;transform-origin:left center;background:linear-gradient(#8ff9ff,#0bbdea);border-radius:8px}
+#wind-meter.low #wind-fill{background:linear-gradient(#ffe484,#ff9b27)}
+#wind-meter.low output,#wind-meter.low svg{color:#ffce73}
+#wind-meter.low{border-color:#ffd375}
+#upgrade-deck #card-arrow svg.drop-shadow{height:clamp(34px,calc(7.8vh - 14px),58px)}
+#arrow-wind{font-size:10px;line-height:14px;color:#075985;font-weight:700}
+</style></head>
 <body>
 
     <!-- 9:16 Mobile Portrait Viewport Container -->
@@ -475,7 +488,11 @@
         </div>
 
         <!-- Subtle Helper Prompt -->
-        <output id="angle-readout" hidden aria-label="Launch angle" aria-live="off">4.6°</output>
+        <div id="wind-meter" hidden>
+ <header><svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 6h10a2.5 2.5 0 1 0-2.5-2.5M1 10h18a3 3 0 1 0-3-3M4 14h9a2.5 2.5 0 1 1-2.5 2.5"/></svg>WIND POWER<output id="wind-time" aria-live="off"></output></header>
+ <div id="wind-track" role="meter" aria-label="Wind power in seconds" aria-valuemin="0"><div id="wind-fill"></div></div>
+</div>
+<output id="angle-readout" hidden aria-label="Launch angle" aria-live="off">4.6°</output>
         <div id="instruction-banner" class="absolute top-16 left-1/2 -translate-x-1/2 pointer-events-none z-20 transition-all duration-300 w-[90%] text-center">
             <div id="instruction-text" class="inline-block bg-slate-900/65 backdrop-blur-sm text-white/95 text-xs font-semibold px-3.5 py-1 rounded-full border border-white/20 shadow">
                 Drag to aim • Release to shoot
@@ -485,6 +502,7 @@
         <!-- Debug Tuning Panel -->
         <div id="debug-panel" class="hidden absolute top-36 left-3 w-56 max-h-[68vh] overflow-y-auto bg-slate-900/95 backdrop-blur-md border-2 border-white/20 rounded-xl p-3 z-50 text-white text-xs shadow-2xl pointer-events-auto">
             <div class="mb-3 font-black text-sm text-center text-cyan-300 tracking-wider">CASTLE RUN SETTINGS</div>
+            <button id="terrain-btn">Terrain editor</button>
             <label class="mb-2 flex justify-between items-center bg-slate-800/80 p-2 rounded-lg border border-white/25 cursor-pointer">
                 <span><b class="text-cyan-300">Target markers</b><br><small>Show distant targets in flight</small></span>
                 <input type="checkbox" id="far-cues" checked class="w-5 h-5 accent-green-400 cursor-pointer">
@@ -625,6 +643,7 @@
                             <path d="M12 44L8 54L18 50" fill="#cbd5e1" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/>
                             <path d="M16 48L14 56L22 52" fill="#94a3b8" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/>
                         </svg>
+                        <span id="arrow-wind"></span>
                         <span id="tier-arrow-badge" class="text-[10px] font-bold text-sky-700 bg-sky-200/80 px-2 py-0.5 rounded-full mt-0.5">Stick</span>
                         <span id="lvl-arrow" class="absolute bottom-1 right-1.5 text-xs font-extrabold text-white text-outline-sm">Lv. 1</span>
                     </div>
@@ -714,6 +733,53 @@
 
     </div>
 
+<style>
+#te{position:fixed;inset:0;margin:auto;width:min(1080px,97vw);max-width:100vw;max-height:96dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;color:#eaf5ff;background:#10233c;border:1px solid #456382;border-radius:20px;padding:clamp(12px,2vw,24px);font:500 14px/1.4 system-ui;box-shadow:0 20px 80px #0007}
+#te::backdrop{background:#061429cc}
+#te [hidden]{display:none!important}
+#te h2{font-size:clamp(20px,3vw,27px);font-weight:800;letter-spacing:-.6px}
+#te small,#te-msg{font-size:12px;color:#b3cadf}
+#te .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#te .sp{justify-content:space-between}
+#te button,#te input[type=number],#terrain-btn{background:#213e5e;border:1px solid #416382;border-radius:10px;padding:9px 13px;font-weight:650;min-height:38px;color:white}
+#te button:hover{border-color:#85e5d1}
+#te button:disabled{opacity:.4}
+#te button.go,#terrain-btn{background:#62e8bb;color:#0a3033;border-color:#7affd4}
+#terrain-btn{width:100%;margin-bottom:10px}
+#te input[type=range]{accent-color:#62e8bb;flex:1;min-width:95px}
+#te-chart{margin:14px 0 8px;overflow:auto;touch-action:pan-x pan-y;background:#0b1b31;border-radius:14px;border:1px solid #304964}
+#te svg{display:block;width:100%;height:clamp(210px,43vh,420px);user-select:none}
+#te svg circle[data-i]{touch-action:none;cursor:ns-resize}
+#te .bar{margin:14px 0 10px;padding:12px;background:#142f4c;border-radius:12px}
+#te .legend{font-size:12px;gap:14px}
+#te input[type=number]{width:83px;text-align:center;padding:8px 3px;font-variant-numeric:tabular-nums}
+#te input::-webkit-inner-spin-button{appearance:none}
+#te-view canvas{width:100%;height:54vh;object-fit:contain;background:#081627;margin:12px 0;border-radius:12px}
+#te footer{border-top:1px solid #324d69;padding-top:14px;margin-top:14px}
+@media(max-width:650px){#te{width:100vw;max-height:100dvh;border-radius:12px;padding:10px}#te button{padding:8px 10px;font-size:13px}#te svg{height:clamp(195px,32vh,310px)}#te-chart{margin-top:8px}#te .bar{padding:7px;margin:8px 0}#te footer{margin-top:8px;padding-top:8px}#te .legend{font-size:11px}#te .legend{gap:9px}#te .row{gap:6px}}
+</style>
+<dialog id="te" aria-labelledby="te-title">
+<header class="row sp"><div><small style="color:#64ecc4;font-weight:800;letter-spacing:1.6px">CASTLE RUN &nbsp; / &nbsp; 600 M</small><h2 id="te-title">Terrain editor</h2></div><button id="te-close">Close</button></header>
+<section id="te-main">
+<div class="row sp" style="margin-top:12px"><small>Drag a dot up or down. Each step along the road is 25 m.</small>
+<div class="row"><button id="te-undo">Undo</button><button id="te-redo">Redo</button><button id="te-zoom">Fit route</button></div></div>
+<div id="te-chart"><svg id="te-svg" role="img" aria-label="Elevation profile of the 600 metre route"></svg></div>
+<div class="row legend"><span style="color:#73f5cd">━ Terrain</span><span style="color:#aec3dc">┄ Default</span><span style="color:#ffb898">◆ Target</span><span style="color:#f7ce67">▥ Wall</span><span style="color:#83c9ff">▰ Bridge</span><span id="te-shot" style="color:#ff91dc">┄ Last shot</span></div>
+<div class="row sp bar">
+<div class="row"><button id="te-prev" aria-label="Previous point">‹</button><strong id="te-distance" style="min-width:60px;text-align:center"></strong><button id="te-next" aria-label="Next point">›</button></div>
+<div class="row"><label for="te-h">Height</label><button id="te-down" aria-label="Lower half a metre">−</button><input id="te-h" type="number" min="-30" max="120" step="0.1" inputmode="decimal">m<button id="te-up" aria-label="Raise half a metre">+</button></div>
+<button id="te-reset">Reset point</button>
+</div>
+<div class="row sp"><div class="row"><button id="te-original">Default terrain</button><button id="te-preview">3D preview</button></div><small id="te-msg" role="status"></small></div>
+<footer class="row sp"><div class="row"><button id="te-import">Import JSON</button><button id="te-export">Export JSON</button><input hidden type="file" id="te-file" accept=".json,application/json"></div><button class="go" id="te-save">Save &amp; play</button></footer>
+</section>
+<section id="te-view" hidden>
+<canvas id="te-picture"></canvas>
+<div class="row"><label for="te-at">Distance</label><input id="te-at" type="range" min="0" max="600"><output id="te-meters"></output></div>
+<div class="row" style="margin:12px 0"><label for="te-lift">Camera height</label><input type="range" id="te-lift" min="2" max="70" value="16"><label for="te-orbit">Orbit</label><input type="range" id="te-orbit" min="-180" max="180" value="0"></div>
+<button id="te-back" class="go">Back to profile</button>
+</section>
+</dialog>
     <script>
         /**
          * ============================================================================
@@ -954,10 +1020,61 @@ const dirLight=new T.DirectionalLight(0xfff1d4,.84);
 dirLight.position.set(-32,46,22); scene.add(dirLight,hemiLight);
         // The route uses Sculpted's level-one grade and rolling profile. Ease the
 // raised side banks away from the bridge and exterior castle foundations.
-function routeHeight(x,z){
- return Math.max(0,-z)*.115 + Math.sin(z*.055)*1.15 + Math.cos(x*.09+z*.03)*.55
+const terrainKey='castleRun.terrain.20261214-145122.v1';
+const routeNodes=Array.from({length:25},(_,i)=>i*25);
+function stockHeight(x,z){
+ return Math.max(0,-z)*.115+Math.sin(z*.055)*1.15+Math.cos(x*.09+z*.03)*.55
 }
-const waterline=routeHeight(0,-220)-1.55;
+const originalProfile=routeNodes.map(d=>stockHeight(0,-d));
+function encodeProfile(a){
+ return {format:'CastleRunTerrain',version:1,points:a.map((height,i)=>({distance:routeNodes[i],height}))}
+}
+function decodeProfile(data){
+ const p=data?.points;
+ if(data?.format!=='CastleRunTerrain'||data.version!==1||!Array.isArray(p)||p.length!==25||
+ p.some((pt,i)=>pt?.distance!==routeNodes[i]||!Number.isFinite(pt.height)||pt.height< -30||pt.height>120)||
+ p[0].height!==originalProfile[0])throw Error('Invalid terrain');
+ return p.map(pt=>pt.height)
+}
+const defaultProfile=decodeProfile({"format":"CastleRunTerrain","version":1,"points":[{"distance":0,"height":0.55},{"distance":25,"height":2.1494018623039723},{"distance":50,"height":5.349995320057055},{"distance":75,"height":3.3},{"distance":100,"height":6.1},{"distance":125,"height":16.7},{"distance":150,"height":21.2},{"distance":175,"height":16.7},{"distance":200,"height":18.7},{"distance":225,"height":26.58488885578594},{"distance":250,"height":27.875769615579344},{"distance":275,"height":30.779763415855466},{"distance":300,"height":34.81743149968792},{"distance":325,"height":37.6},{"distance":350,"height":45.2},{"distance":375,"height":35.6},{"distance":400,"height":39.1},{"distance":425,"height":42},{"distance":450,"height":52.50669083282217},{"distance":475,"height":58.4},{"distance":500,"height":64.8},{"distance":525,"height":67},{"distance":550,"height":63.920708366707615},{"distance":575,"height":65.87049772911125},{"distance":600,"height":77.9}]});
+let liveProfile=defaultProfile.slice();
+try{liveProfile=decodeProfile(JSON.parse(localStorage.getItem(terrainKey)))}catch{}
+let savedProfile=liveProfile.slice();
+function terrainCurve(a){
+ const slopes=a.slice(1).map((v,i)=>v-a[i]);
+ const tangent=a.map((v,i)=>{
+  if(!i)return slopes[0];
+  if(i===24)return slopes[23];
+  let l=slopes[i-1],r=slopes[i];
+  return l*r<=0?0:2*l*r/(l+r)
+ });
+ return d=>{
+  if(d<=0)return a[0];
+  if(d>=600)return a[24];
+  const i=Math.floor(d/25),t=d/25-i,u=1-t;
+  return a[i]+t*t*(3-2*t)*slopes[i]+u*t*(u*tangent[i]-t*tangent[i+1])
+ }
+}
+const stockCurve=terrainCurve(originalProfile);
+const defaultOffset=terrainOffset(defaultProfile);
+function terrainOffset(a){
+ if(a.every((h,i)=>h===originalProfile[i]))return ()=>0;
+ const curve=terrainCurve(a);
+ return d=>curve(d)-stockCurve(d)
+}
+let offsetAt=terrainOffset(liveProfile);
+function routeHeight(x,z){return stockHeight(x,z)+offsetAt(-z)}
+function moatLevel(){
+ let y=routeHeight(0,-220);
+ for(let d=216;d<=284;d++)y=Math.min(y,routeHeight(0,-d));
+ return liveProfile.every((v,i)=>v===originalProfile[i])?routeHeight(0,-220)-1.55:y-1.55
+}
+let waterline=moatLevel();
+let lastFlight=[];
+function recordTrace(force=false){
+ const p=state.arrowPos,d=Math.max(0,Math.min(600,-p.z));
+ if(force||!lastFlight.length||d-lastFlight[lastFlight.length-1][0]>=.75)lastFlight.push([d,p.y])
+}
 function getTerrainHeight(x,z){
  const w=Math.abs(x),d=-z;
  const inner=8.5+6*T.MathUtils.smoothstep(d,188,207);
@@ -1701,7 +1818,9 @@ function rebuildNockedArrow(){
                 });
                 type.batches.push(batch);
             }
-            const pose=new THREE.Matrix4().compose(new THREE.Vector3().fromArray(position),
+            const placed=new THREE.Vector3().fromArray(position);
+            placed.y+=offsetAt(-position[2])-(Number.isFinite(shot.heightOffset)?shot.heightOffset:0);
+            const pose=new THREE.Matrix4().compose(placed,
                 new THREE.Quaternion().fromArray(rotation),new THREE.Vector3(1,1,1));
             batch.forEach((mesh,i)=>{
                 mesh.setMatrixAt(mesh.count++,new THREE.Matrix4().multiplyMatrices(pose,type.parts[i].matrixWorld));
@@ -1728,7 +1847,7 @@ function rebuildNockedArrow(){
         }
         function saveLanding(){
             const shot={level:launchedLevel,tier:getArrowTier(launchedLevel).tier,
-                position:flyingArrowRoot.position.toArray(),rotation:flyingArrowRoot.quaternion.toArray()};
+                heightOffset:offsetAt(-flyingArrowRoot.position.z),position:flyingArrowRoot.position.toArray(),rotation:flyingArrowRoot.quaternion.toArray()};
             placeFieldShot(shot);
             flyingArrowRoot.visible=false;
             try{
@@ -2081,12 +2200,12 @@ function animateCastle(dt){
  if(water)water.gain.setTargetAtTime(sfx.muted?0:.37*T.MathUtils.smoothstep(d,185,221)*(1-T.MathUtils.smoothstep(d,270,298)),sfx.ctx.currentTime,.08)
 }
 // The optional preview never participates in the normal flight simulation.
-function previewCastle(dt){
- const p=state.arrowPos,v=state.arrowVel,d=-p.z,j=state.joyVec,cl=T.MathUtils.clamp;
+function previewCastle(dt,controlDt){
+ const p=state.arrowPos,v=state.arrowVel,d=-p.z,j={x:state.joyVec.x*(controlDt/dt),y:state.joyVec.y*(controlDt/dt)},cl=T.MathUtils.clamp;
  const h=1-Math.exp(-dt*(TUNING.windControl?10:17));
  v.z=-20;
  const drift=Math.min(8,4.5*getSteerRate());
- if(state.joyActive||d>16)v.x+=(j.x*drift-v.x)*h;
+ if(controlDt>0||d>16)v.x+=(j.x*drift-v.x)*h;
  else v.x+=(-Math.sin(state.aimYaw)*20-v.x)*h;
  // In the guided preview only, reserve the upper joystick travel for high walls.
  const lift=7.4*T.MathUtils.smoothstep(j.y,.55,1);
@@ -2116,9 +2235,32 @@ function wallImpact(g,x,y,d,end){
  wallRay.intersectObjects(g.surfaces,false,wallContacts);
  return wallContacts.find(c=>c.point.y>=getTerrainHeight(c.point.x,c.point.z)+.15)?.point || null;
 }
+// Wind is a budget of active steering time, measured on the simulation clock.
+const windMeter=document.getElementById('wind-meter'),windFill=document.getElementById('wind-fill'),
+ windTime=document.getElementById('wind-time'),windTrack=document.getElementById('wind-track');
+let windLeft=0,windMax=0;
+function windCapacity(){return (8+2*(state.arrowLevel-1))/10}
+function showWind(){
+ const fraction=windLeft/windMax;
+ windFill.style.transform='scaleX('+fraction+')';
+ windMeter.classList.toggle('low',fraction<=.25);
+ const seconds=(Math.ceil(windLeft*10-1e-9)/10).toFixed(1);
+ const label=windLeft>0?seconds+'s':'EMPTY';
+ if(windTime.textContent!==label){
+  windTime.textContent=label;
+  windTrack.setAttribute('aria-valuenow',seconds)
+ }
+}
+function beginWind(){
+ windLeft=windMax=windCapacity();windSpawnTimer=0;
+ windTrack.setAttribute('aria-valuemax',String(windMax));
+ windMeter.hidden=false;showWind()
+}
 function flyCastle(dt){
  const p=state.arrowPos,d=-p.z,px=p.x,py=p.y;
- if(guidedTest)previewCastle(dt);
+ const steering=state.joyActive && windLeft>0 && (Math.abs(state.joyVec.x)>.04 || Math.abs(state.joyVec.y)>.04);
+ const controlDt=steering?Math.min(dt,windLeft):0;
+ if(guidedTest)previewCastle(dt,controlDt);
  else{
                 const g = getEffectiveGravity();
                 const steer = getSteerRate();
@@ -2128,29 +2270,29 @@ function flyCastle(dt){
                 const dragFactor = Math.max(0.85, 1 - TUNING.airDrag * dt);
                 state.arrowVel.multiplyScalar(dragFactor);
 
-                // In-flight joystick control
-                if (state.joyActive && (Math.abs(state.joyVec.x) > 0.04 || Math.abs(state.joyVec.y) > 0.04)) {
+                // Spend just the remaining fraction of the final steering frame.
+                if (controlDt > 0) {
                     if (TUNING.turnDropsAlt) {
-                        state.arrowVel.y -= Math.abs(state.joyVec.x) * g * 0.75 * dt;
+                        state.arrowVel.y -= Math.abs(state.joyVec.x) * g * 0.75 * controlDt;
                     }
 
                     if (TUNING.windControl) {
-                        state.arrowVel.x += state.joyVec.x * steer * 6.5 * dt;
+                        state.arrowVel.x += state.joyVec.x * steer * 6.5 * controlDt;
                         if (state.joyVec.y > 0) {
                             const updraft = Math.min(state.joyVec.y * steer * 3.8, g * 0.42);
-                            state.arrowVel.y += updraft * dt;
+                            state.arrowVel.y += updraft * controlDt;
                         } else {
-                            state.arrowVel.y += state.joyVec.y * steer * 6.0 * dt;
+                            state.arrowVel.y += state.joyVec.y * steer * 6.0 * controlDt;
                         }
 
-                        windSpawnTimer -= dt;
+                        windSpawnTimer -= controlDt;
                         if (windSpawnTimer <= 0) {
                             windSpawnTimer = 0.04;
                             const windDir = new THREE.Vector3(state.joyVec.x, state.joyVec.y, 0).normalize();
                             spawnWindStreak(windDir);
                         }
                     } else {
-                        const turnAngle = -state.joyVec.x * steer * 0.85 * dt;
+                        const turnAngle = -state.joyVec.x * steer * 0.85 * controlDt;
                         const cosA = Math.cos(turnAngle);
                         const sinA = Math.sin(turnAngle);
                         const vx = state.arrowVel.x;
@@ -2160,9 +2302,9 @@ function flyCastle(dt){
 
                         if (state.joyVec.y > 0) {
                             const glideAssist = Math.min(state.joyVec.y * steer * 3.5, g * 0.42);
-                            state.arrowVel.y += glideAssist * dt;
+                            state.arrowVel.y += glideAssist * controlDt;
                         } else {
-                            state.arrowVel.y += state.joyVec.y * steer * 6.5 * dt;
+                            state.arrowVel.y += state.joyVec.y * steer * 6.5 * controlDt;
                         }
                     }
                 }
@@ -2179,11 +2321,21 @@ function flyCastle(dt){
                 updateChaseCamera(dt);
 
  }
+ if(controlDt>0){
+  windLeft=Math.max(0,windLeft-controlDt);
+  if(windLeft<1e-9){
+   windLeft=0;state.joyActive=false;state.activePointerId=null;
+   state.joyVec={x:0,y:0};joystickEl.classList.add('hidden');
+   joystickTutorialEl.classList.add('hidden')
+  }
+  showWind()
+ }
+ recordTrace();
  // Read the trajectory for encounters. Never steer it toward a row.
  const groundY=contactHeight(p.x,p.z)+.15;
  let dist=-p.z;distanceDisplay.textContent=Math.max(0,Math.min(600,Math.round(dist)))+'m';
  let hint=dist<100?'Orchard':dist<200?'Timber Outpost':dist<300?'Drawbridge':dist<500?'Royal Courtyard':'Throne Room';
- if(d<34)hint=guidedTest||!TUNING.windControl?'Drag to steer':'Drag to push with wind';
+ if(d<34&&windLeft>0)hint=guidedTest||!TUNING.windControl?'Drag to steer':'Drag to push with wind';
  for(let g of gates)if(g.panel.visible&&dist>g.d-43&&dist<g.d)hint='Fly over or hit the star barrel';
  if(dist>568)hint='Hit the King';
  if(instructionText.textContent!==hint)instructionText.textContent=hint;
@@ -2532,6 +2684,7 @@ function spawnBurstParticles(pos, colorHex) {
             updateEvoPips('evo-bar-strength', state.strengthLevel);
             updateEvoPips('evo-bar-income', state.incomeLevel);
 
+            document.getElementById('arrow-wind').textContent='Wind '+windCapacity().toFixed(1)+'s';
             document.getElementById('tier-arrow-badge').textContent = getArrowTier(state.arrowLevel).name;
             document.getElementById('tier-strength-badge').textContent = getStrengthTier(state.strengthLevel).name;
             document.getElementById('tier-income-badge').textContent = `${getIncomeMultiplier().toFixed(2)}x Cash`;
@@ -2647,6 +2800,9 @@ function spawnBurstParticles(pos, colorHex) {
         const debugPanel = document.getElementById('debug-panel');
         document.getElementById('debug-toggle-btn').addEventListener('click', (e) => {
             e.stopPropagation();
+            const edit=document.getElementById('terrain-btn');
+            edit.disabled=state.phase==='FLIGHT'||state.isDragging;
+            edit.textContent=edit.disabled?'Edit terrain between shots':'Terrain editor';
             debugPanel.classList.toggle('hidden');
         });
         debugPanel.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -2725,6 +2881,7 @@ function spawnBurstParticles(pos, colorHex) {
          * ============================================================================
          */
         function resetToAimPhase() {
+            windMeter.hidden=true;
             for(let o of fxObjects){scene.remove(o.m);if(o.last)o.mat.dispose();if(o.mode==='crown')o.m.geometry.dispose()}
             fxObjects.length=0;
             actor.visible=false;
@@ -3258,7 +3415,7 @@ function spawnBurstParticles(pos, colorHex) {
             camera.rotation.set(state.aimPitch,state.aimYaw,0,'YXZ');
             syncAngle();
             joystickTutorialEl.classList.add('hidden');
-            launchedLevel=state.arrowLevel;
+            lastFlight=[];launchedLevel=state.arrowLevel;
             state.phase = 'FLIGHT';
             state.isDragging = false;
             setAimingUIHidden(false);
@@ -3300,7 +3457,7 @@ function spawnBurstParticles(pos, colorHex) {
             nockedArrowGroup.getWorldDirection(dir).negate();
             state.startZ = 0;
             // Freeze the optional route preview for this run only.
-            guidedTest=testRange.checked;
+            guidedTest=testRange.checked;beginWind();
             state.arrowVel.copy(dir).multiplyScalar(getLaunchSpeed() * powerMult * pitchSpeedScale(state.aimPitch));
             state.arrowYaw = state.aimYaw;
             state.arrowPitch = state.aimPitch;
@@ -3310,7 +3467,7 @@ function spawnBurstParticles(pos, colorHex) {
             flyingArrowRoot.lookAt(state.arrowPos.clone().add(state.arrowVel));
             flyingArrowRoot.attach(nockedArrowGroup);
             // Chase view only. poseHands restores the held scale on reset.
-            nockedArrowGroup.scale.set(2, 2, 1.55);
+            nockedArrowGroup.scale.set(2.7, 2.7, 1.86);
             flightElapsed = slowStart.checked ? 0 : 1;
             stageActor();
             cutToShoulder();
@@ -3319,6 +3476,8 @@ function spawnBurstParticles(pos, colorHex) {
         }
 
         function endRun() {
+            windMeter.hidden=true;
+            recordTrace(true);
             if (state.phase !== 'FLIGHT') return;
             actor.visible=false;
             clearRunTimers();
@@ -3412,6 +3571,7 @@ function spawnBurstParticles(pos, colorHex) {
                 syncTimingUI();
                 sfx.playDraw();
             } else if (state.phase === 'FLIGHT') {
+                if(windLeft<=0)return;
                 state.activePointerId = e.pointerId;
                 state.joyActive = true;
                 if (!joystickTutorialEl.classList.contains('hidden')) {
@@ -3531,7 +3691,7 @@ function spawnBurstParticles(pos, colorHex) {
             },{capture:true,passive:false});
         }
         window.addEventListener('keydown',e=>{
-            if(e.ctrlKey||e.metaKey||e.altKey)return;
+            if(document.getElementById('te').open||e.ctrlKey||e.metaKey||e.altKey)return;
             if(e.key.toLowerCase()==='p'){
                 e.preventDefault();if(!e.repeat)togglePause();
             }else if(paused && e.key==='.'){
@@ -3658,8 +3818,178 @@ if (reticleOuterRing) reticleOuterRing.setAttribute('stroke', inGreen ? '#4ade80
             if(!won)return;
             cleared.clear();generateLevelTargets();saveCastle();resetToAimPhase()
         });
+// Rebuild only the static course. Shared materials and actor meshes survive.
+let courseObjects=[],courseSeed;
+function createCourse(){
+ courseSeed=seed;
+ const existing=new Set(scene.children);
+ makeWorld();
+ courseObjects=scene.children.filter(m=>!existing.has(m))
+}
+function rebuildCourse(profile){
+ if(profile.every((v,i)=>v===liveProfile[i]))return;
+ const prior=offsetAt;
+ liveProfile=profile.slice();offsetAt=terrainOffset(liveProfile);waterline=moatLevel();
+ const mats=new Set();
+ for(const m of courseObjects){
+  scene.remove(m);m.geometry.dispose();
+  if(![paint,detailPaint,shadeMat,targetPaint].includes(m.material))mats.add(m.material)
+ }
+ for(const m of mats){if(m.map)m.map.dispose();m.dispose()}
+ districts.length=0;gates.length=0;
+ const oldSeed=seed;seed=courseSeed;createCourse();seed=oldSeed;
+ generateLevelTargets();
+ const mat=new T.Matrix4();
+ for(const type of fieldTypes.values())for(const group of type.batches)for(const mesh of group){
+  for(let i=0;i<mesh.count;i++){
+   mesh.getMatrixAt(i,mat);
+   const d=-mat.elements[14];mat.elements[13]+=offsetAt(d)-prior(d);mesh.setMatrixAt(i,mat)
+  }
+  mesh.instanceMatrix.needsUpdate=true
+ }
+}
+(()=>{
+ const el=id=>document.getElementById('te'+(id?'-'+id:''));
+ const dialog=el(''),svg=el('svg'),chart=el('chart'),msg=el('msg');
+ let draft,index=4,undo=[],redo=[],drag,fit=false,low,high,sy,pending=false;
+ const equal=(a,b)=>a.every((v,i)=>v===b[i]);
+ function checkpoint(){undo.push(draft.slice());if(undo.length>80)undo.shift();redo=[]}
+ function setHeight(value){
+  if(!Number.isFinite(value))return;
+  draft[index]=Math.max(-30,Math.min(120,Math.round(value*10)/10))
+ }
+ function draw(){
+  if(!dialog.open||el('main').hidden)return;
+  const w=Math.max(fit?0:850,chart.clientWidth),h=svg.clientHeight;
+  svg.style.width=w+'px';
+  const x=d=>38+(w-64)*d/600;
+  if(!drag){
+   low=Math.floor((Math.min(0,...draft)-4)/10)*10;
+   high=Math.ceil((Math.max(75,...draft,...lastFlight.map(p=>p[1]))+12)/10)*10;
+  }
+  sy=(h-68)/(high-low);
+  const y=a=>36+(high-a)*sy;
+  const delta=terrainOffset(draft),ground=d=>stockHeight(0,-d)+delta(d);
+  let html='<defs><linearGradient id="te-green" x2="0" y2="1"><stop stop-color="#20b899" stop-opacity=".56"/><stop offset="1" stop-color="#174761" stop-opacity=".28"/></linearGradient></defs>';
+  function line(a,b,c,d,color,width=1){html+='<path d="M'+a+' '+b+'L'+c+' '+d+'" stroke="'+color+'" stroke-width="'+width+'"/>'}
+  function label(a,b,t,col='#a3bcd8'){html+='<text x="'+a+'" y="'+b+'" fill="'+col+'" text-anchor="middle" font-size="11" font-weight="600">'+t+'</text>'}
+  for(let k=low;k<=high;k+=sy<2.1?20:10){line(38,y(k),w-26,y(k),'#233d58');label(18,y(k)+4,k)}
+  for(let d=0;d<=600;d+=w<620?100:50){line(x(d),30,x(d),h-32,'#203b57');label(x(d),h-12,d+'m')}
+  const zones=w<620?['Trees','Camp','Bridge','Court','King']:['Orchard','Timber outpost','Drawbridge','Royal courtyard','Throne room'];
+  [50,150,250,400,550].forEach((d,i)=>label(x(d),18,zones[i],'#d3e5f6'));
+  const path=fn=>Array.from({length:301},(_,i)=>(i?'L':'M')+x(i*2)+' '+y(fn(i*2))).join('');
+  const route=path(ground);
+  html+='<path d="'+route+'L'+x(600)+' '+(h-32)+'H38Z" fill="url(#te-green)"/><path d="'+route+'" fill="none" stroke="#62e8bb" stroke-width="3"/>';
+  html+='<path d="'+path(d=>stockHeight(0,-d)+defaultOffset(d))+'" stroke="#b0cde5" stroke-dasharray="4 5" fill="none"/>';
+  for(let d=220;d<280;d+=2)line(x(d),y(ground(d))+6,x(d+2),y(ground(d+2))+6,'#78caff',4);
+  for(let [d,v,end] of [[150,6.48,150],[280,11.75,300],[340,8,340]]){
+   line(x(d),y(ground(d)),x(d),y(ground(d)+v),'#f5bf52',5);
+   line(x(d)-5,y(ground(d)+v),x(d)+5,y(ground(d)+v),'#ffe18c',3);
+   if(end>d)line(x(d),y(ground(d)+v),x(end),y(ground(end)+v),'#f5bf52',5)
+  }
+  const counts={};
+  for(const t of state.targets){
+   const k=counts[t.d]||0;counts[t.d]=k+1;
+   const a=x(t.d)-(t.type==='barrel'?7:0),b=y(ground(t.d)+t.pos.y-getTerrainHeight(t.pos.x,-t.d))-11-k*8;
+   html+='<path d="M'+a+' '+(b-4)+'l4 4-4 4-4-4Z" fill="'+(t.type==='king'?'#ffe668':'#ffad8b')+'"/>'
+  }
+  el('shot').hidden=!lastFlight.length;
+  if(lastFlight.length)html+='<polyline points="'+lastFlight.map(p=>x(p[0])+','+y(p[1])).join(' ')+'" stroke="#ff91dc" stroke-width="2.5" stroke-dasharray="6 3" fill="none"/>';
+  line(x(index*25),30,x(index*25),h-32,'#8dffde88');
+  draft.forEach((v,i)=>{
+   const a=x(i*25),b=y(v),r=i===index?8:w<620?3.5:5;
+   html+='<circle cx="'+a+'" cy="'+b+'" r="'+r+'" fill="'+(i===index?'#73ffce':i?'#e6fff9':'#879bb0')+'" stroke="#0a2735" stroke-width="2"/>';
+   if(i)html+='<circle data-i="'+i+'" cx="'+a+'" cy="'+b+'" r="'+Math.min(17,(w-64)/48)+'" fill="transparent"/>'
+  });
+  svg.innerHTML=html;
+  el('distance').textContent=index*25+' m';el('h').value=draft[index].toFixed(1);
+  el('prev').disabled=index===1;el('next').disabled=index===24;
+  el('undo').disabled=!undo.length;el('redo').disabled=!redo.length;
+  el('zoom').textContent=fit?'Zoom in':'Fit route';
+  el('zoom').hidden=chart.clientWidth>=850;
+  msg.textContent=equal(draft,savedProfile)?'Current terrain · start fixed': 'Unsaved changes · start fixed'
+ }
+ function select(i){index=Math.max(1,Math.min(24,i));draw();chart.scrollLeft=38+(svg.clientWidth-64)*index/24-chart.clientWidth/2}
+ svg.onpointerdown=e=>{
+  if(!e.target.dataset.i||drag)return;
+  e.preventDefault();index=+e.target.dataset.i;
+  drag={id:e.pointerId,y:e.clientY,h:draft[index],changed:false};svg.setPointerCapture(e.pointerId);draw()
+ };
+ svg.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  if(!drag.changed){if(Math.abs(e.clientY-drag.y)<2)return;checkpoint();drag.changed=true}
+  setHeight(drag.h+(drag.y-e.clientY)/sy);draw()
+ };
+ svg.onlostpointercapture=svg.onpointercancel=e=>{if(e.pointerId===drag?.id){drag=null;draw()}};
+ el('prev').onclick=()=>select(index-1);el('next').onclick=()=>select(index+1);
+ el('zoom').onclick=()=>{fit=!fit;select(index)};
+ el('h').onchange=e=>{if(Number.isFinite(e.target.valueAsNumber)){checkpoint();setHeight(e.target.valueAsNumber)}draw()};
+ for(let a of ['up','down'])el(a).onclick=()=>{checkpoint();setHeight(draft[index]+(a==='up'?.5:-.5));draw()};
+ el('reset').onclick=()=>{checkpoint();draft[index]=defaultProfile[index];draw()};
+ el('original').onclick=()=>{checkpoint();draft=defaultProfile.slice();draw()};
+ el('undo').onclick=()=>{if(undo.length){redo.push(draft.slice());draft=undo.pop();draw()}};
+ el('redo').onclick=()=>{if(redo.length){undo.push(draft.slice());draft=redo.pop();draw()}};
+ el('export').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(encodeProfile(draft),null,2)],{type:'application/json'}));
+  a.download='CastleRun-'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.json';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ };
+ el('import').onclick=()=>el('file').click();
+ el('file').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{
+   if(file.size>65536)throw Error();
+   const next=decodeProfile(JSON.parse(await file.text()));if(!dialog.open)return;
+   checkpoint();draft=next;draw();msg.textContent='Imported · Save & play to apply'
+  }catch{msg.textContent='Invalid terrain file. Choose a Castle Run JSON export.'}
+ };
+ function preview(){
+  if(!dialog.open||el('view').hidden)return;
+  const d=+el('at').value,rad=+el('orbit').value*Math.PI/180;
+  el('meters').textContent=d+' m';
+  const h=+el('lift').value,dist=12+h*.55,cx=Math.sin(rad)*dist,cz=-d+Math.cos(rad)*dist;
+  const pos=camera.position.clone(),rot=camera.quaternion.clone();
+  camera.position.set(cx,Math.max(getTerrainHeight(cx,cz)+h,getTerrainHeight(0,-d)+2),cz);
+  camera.lookAt(0,getTerrainHeight(0,-d)+1,-d);
+  const hidden=[fpBowRoot,actor,flyingArrowRoot].map(m=>[m,m.visible]);
+  for(const [m] of hidden)m.visible=false;
+  sky.position.copy(camera.position);animateCastle(0);renderer.render(scene,camera);
+  const pic=el('picture');pic.width=canvas.width;pic.height=canvas.height;
+  pic.getContext('2d').drawImage(canvas,0,0);
+  camera.position.copy(pos);camera.quaternion.copy(rot);
+  for(const [m,v] of hidden)m.visible=v
+ }
+ for(const k of ['at','lift','orbit'])el(k).oninput=()=>{
+  if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;preview()})}
+ };
+ el('preview').onclick=()=>{
+  rebuildCourse(draft);el('main').hidden=true;el('view').hidden=false;
+  el('at').value=index*25;preview()
+ };
+ el('back').onclick=()=>{el('main').hidden=false;el('view').hidden=true;select(Math.round(el('at').value/25))};
+ function finish(save){
+  if(save){
+   try{localStorage.setItem(terrainKey,JSON.stringify(encodeProfile(draft)))}
+   catch{if(!confirm('Local saving is unavailable. Play for this session only? Cancel to export JSON first.'))return}
+   savedProfile=draft.slice()
+  }else if(!equal(savedProfile,draft)&&!confirm('Discard unsaved terrain changes?'))return;
+  rebuildCourse(savedProfile);dialog.close();togglePause();
+  sky.position.copy(camera.position);animateCastle(0);updateHUD()
+ }
+ el('close').onclick=()=>finish(false);
+ dialog.oncancel=e=>{e.preventDefault();if(!el('view').hidden)el('back').click();else finish(false)};
+ el('save').onclick=()=>finish(true);
+ document.getElementById('terrain-btn').onclick=()=>{
+  if(state.phase==='FLIGHT'||state.isDragging)return;
+  debugPanel.classList.add('hidden');togglePause();
+  draft=savedProfile.slice();undo=[];redo=[];drag=null;
+  el('main').hidden=false;el('view').hidden=true;dialog.showModal();select(index)
+ };
+ window.addEventListener('resize',()=>{if(dialog.open){draw();preview()}})
+})();
         window.onload = function () {
-            makeWorld();loadCastle();restoreField();
+            createCourse();loadCastle();restoreField();
             rebuildBowModel();
             rebuildArrowModel();
             generateLevelTargets();
