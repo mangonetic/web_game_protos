@@ -3926,6 +3926,7 @@ const armorKey=(t,k)=>t.id+'-armor'+k;
 function armorLeft(t){let n=0;for(let k=0;k<t.armor;k++)if(!cleared.has(armorKey(t,k)))n++;return n}
 function crackDecal(x,y,seed){const g=new T.Group();crackLines(g,0,0,0,seed);const m=batch(g);m.scale.set(.085,.085,1);m.position.set(x,y,.46);return m}
 const TNT_RING=()=>{const r=ringTarget(.42);r.position.set(0,.7,.67);return r};
+let gateRing=null;
 function dressTargets(){
  for(const t of state.targets){
   for(const k in DRILLS)if(t.id.startsWith(k+'-'))t.drill=DRILLS[k];
@@ -3933,6 +3934,8 @@ function dressTargets(){
    const k=1.85,ground=t.mesh.position.y;t.mesh.scale.setScalar(k);t.pos.y=ground+.68*k;t.radius=1.35;t.classic=true;
    const ring=TNT_RING();t.mesh.add(ring);t.ring=ring
   }
+  // The gate barrel keeps its size and hit area; the bullseye covers its star.
+  if(t.type==='barrel'&&t.d===148){const ring=ringTarget(.6);ring.position.set(0,.68,.78);t.mesh.add(ring);t.ring=ring;gateRing=ring}
   const a=ARMOR[t.id];if(!a)continue;
   t.armor=a.hits;t.reward=t.id==='bigguard'?1200:600;
   if(!a.mat)a.mat=new T.MeshLambertMaterial({color:a.color,emissive:a.emissive});
@@ -5902,6 +5905,7 @@ function setPieceFrame(dt){
  if(!setPieces.built)return;
  spTime+=dt;hillTick();yardFire();treasureShineUniform.value=spTime;const k=.5+.5*Math.sin(spTime*5);
  if(wagon?.crest?.visible)wagon.crest.userData.glow.material.opacity=.22+.23*k;
+ if(gateRing){const gl=gateRing.userData.glow;gl.material.opacity=.35+.5*k;gl.scale.setScalar(1+.1*k)}
  for(const it of setPieces.items){const gl=it.target.userData.glow;if(it.target.visible&&gl){gl.material.opacity=.35+.5*k;gl.scale.setScalar(1+.1*k)}}
  for(const cache of setPieces.caches)if(cache.root.visible&&!spDone(cache.id)){
   if(cache.aura){const p=.5+.5*Math.sin(spTime*2.8);cache.aura.material.opacity=.38+.26*p;cache.aura.scale.set(3.5+.55*p,2.8+.45*p,1)}
